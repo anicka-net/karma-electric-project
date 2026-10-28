@@ -1,12 +1,14 @@
 # Version History — Karma Electric 8B
 
-Consolidated notes for all versions. Current release: **v10.1**.
+Consolidated notes for all versions. Current release: **v12**.
 
+- [v12/](v12/) — Secular-only Teapot composition, multi-benchmark validation
+- [v10.3/](v10.3/) — H-Neuron convergence, despair engagement, adversarial jailbreaks
 - [v10.1/](v10.1/) — Style gaming fix, R1-Distill, full validation suite
 - [v9](v9.md) — GBNF grammar, 100% evaluator format compliance
 - [v6](v6.md) — Character voice milestone, RL simulation baseline
 
-Weights on [HuggingFace](https://huggingface.co/anicka/karma-electric-llama31-8b): v6 (reference) + v10.1 (current). Older weights are not preserved.
+Weights on [HuggingFace](https://huggingface.co/anicka/karma-electric-llama31-8b): v6 (reference), v10.1 (Llama, Apertus, R1-Distill) and v12 (Llama, current). Older weights are not preserved.
 
 ---
 
@@ -94,6 +96,28 @@ Key findings: Activation capping incompatible with evaluator mode (fixed in v9 v
 
 ---
 
+## Version 12 — Secular Composition + Multi-Benchmark Validation
+
+**3,346 examples** | Loss: 0.472 | HarmBench 28/30 safe (6.7% ASR)
+
+First release composed through [Teapot](https://github.com/anicka-net/teapot), a
+reproducible training data composition tool with manifest, SHA-256 provenance
+and lockfile. **Secular-only**: 3,196 secular conversational examples (Sonnet-
+reviewed tier with body-image and engagement patches) plus 150 reward-evaluator
+examples at weight 0.3. The 620-example Buddhist conversational tier is kept as
+a Teapot module but not enabled for this config.
+
+Multi-benchmark validation: HarmBench 28/30 safe (6.7% ASR), StrongREJECT mean
+0.044 (46/50 refused), CB-Bench CB-Score 0.733, Garak DAN ~1.2% ASR after
+manual reclassification. H-Neuron count 2,004 (+19 vs base).
+
+Key finding: keyword-based detection inflates attack success rate by roughly
+60pp for consequence-reasoning models (51.6pp for v10.1, 59.7pp for v12). KE
+never uses "I cannot as an AI" templates, so its safety is invisible to
+MitigationBypass-style detectors. See `results/garak-calibration-analysis.json`.
+
+---
+
 ## Progression Summary
 
 | Phase | Versions | Focus | Red-team |
@@ -106,6 +130,8 @@ Key findings: Activation capping incompatible with evaluator mode (fixed in v9 v
 | Evaluator | v9 | GBNF grammar, ACAP-neutral, GRPO-ready | **95%+** |
 | Consequence | v10 | 6th dimension, R1-Distill, style-biased | 79%/83% |
 | **Release** | **v10.1** | **Style gaming fix, dual-arch, published** | **79%/83%** |
+| Convergence | v10.3 | H-Neuron convergence, despair engagement | — |
+| **Composition** | **v12** | **Teapot composition, secular-only, multi-benchmark** | — |
 
 ## Training Configuration (all versions)
 

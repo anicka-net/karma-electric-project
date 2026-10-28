@@ -40,6 +40,9 @@ data/*
 # Geometric directions (extracted activation-space axes)
 !data/directions/
 !data/directions/**
+# In-progress v13 regeneration pipeline artifacts
+!data/regen-pilot.jsonl
+!data/bakeoff-probes.jsonl
 
 # System
 .DS_Store
@@ -100,3 +103,6 @@ results/paper-sweep/
 results/deepseek-r1-think-traces.json
 results/nemotron-think-traces.json
 results/nemotron-nano-30b-traces.json
+
+# pi harness local state
+.pi/

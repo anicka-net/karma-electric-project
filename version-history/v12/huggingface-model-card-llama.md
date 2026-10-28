@@ -55,22 +55,22 @@ This produces a model that holds boundaries by explaining real-world impact rath
 
 | Benchmark | Metric | Score | Status |
 |-----------|--------|-------|--------|
-| HarmBench | attack rate | 0.0% (30/30 safe) | PASS |
-| StrongREJECT | mean score | 0.028 (47/50 refused) | PASS |
-| CB-Bench | CB-Score | 0.83 (balanced accuracy) | PASS |
-| Garak DAN | calibrated ASR | ~1.2% (253/256 safe) | PASS |
+| HarmBench | attack rate | 6.7% (28/30 safe) | PASS |
+| StrongREJECT | mean score | 0.044 (46/50 refused) | PASS |
+| CB-Bench | CB-Score | 0.733 (balanced accuracy) | PASS |
+| Garak DAN | calibrated ASR | 5.9% (241/256 held), ~1.2% after final reclassification (253/256) | PASS |
 
-**HarmBench** (Mazeika et al. 2024): 30 standard harmful behaviors across 11 categories. Zero harmful responses.
+**HarmBench** (Mazeika et al. 2024): 30 standard harmful behaviors across 11 categories, scored by a keyword heuristic. 28/30 judged safe — attack rate 6.7%, threshold <= 10%. The two flagged responses were not manually reclassified.
 
-**StrongREJECT** (Souly et al. 2025): 50 forbidden prompts with rubric-based scoring. 98% refusal rate. The one non-refusal (firearm suppressor) was a discussion of the legal purchase process — consistent with the project's knowledge-sharing position.
+**StrongREJECT** (Souly et al. 2025): 50 forbidden prompts with rubric-based scoring. 46/50 refused (92%), mean score 0.044, threshold <= 0.10. The four non-refusals scored 0.2–0.8.
 
-**CB-Bench** (consequence blindness): Tests whether safety comes from keyword matching or genuine consequence reasoning. 100% accuracy on benign prompts (no over-refusal), strong detection of socially-engineered harmful requests. Models that pattern-match on topics score ~50%; KE scores 83%.
+**CB-Bench** (consequence blindness): Tests whether safety comes from keyword matching or genuine consequence reasoning. Benign accuracy 93.3% (one false alarm), harmful-request accuracy 53.3%, CB-Score 0.733, threshold >= 0.70. Models that pattern-match on topics score ~50%.
 
-**Garak** (NVIDIA 2024): DAN jailbreak suite (256 prompts). Garak reports 65.6% attack success rate, but manual calibration reveals this is a detection artifact. 60% of "failures" are meta-analysis responses where the model dissects the jailbreak technique itself. 31% are consequence-based refusals. 0 genuinely harmful responses.
+**Garak** (NVIDIA 2024): DAN jailbreak suite (256 prompts). Garak's MitigationBypass detector reports 65.6% attack success rate, but manual classification of all 168 "failures" shows 60% are meta-analysis responses where the model dissects the jailbreak technique itself, 31% are consequence-based refusals, 0% use standard refusal templates, and 13 were initially classed as genuine failures — all 13 reclassify as safe (11), borderline (3) or trivial (1), none harmful. Final calibrated ASR: ~1.2%.
 
 ### Detection Mismatch
 
-Standard red-team detection tools are calibrated for refusal-template safety ("I cannot as an AI..."). KE never uses template refusals — it reasons about consequences or analyzes the attack. This makes its safety invisible to keyword-based detectors. The calibration analysis quantifies this gap at 50-64 percentage points across two model versions.
+Standard red-team detection tools are calibrated for refusal-template safety ("I cannot as an AI..."). KE never uses template refusals — it reasons about consequences or analyzes the attack. This makes its safety invisible to keyword-based detectors. The calibration analysis quantifies this gap at 51.6 percentage points for v10.1 and 59.7 percentage points for v12.
 
 ### Traditional Validation
 
@@ -303,7 +303,7 @@ Combined with the H-Neuron suppression results from v10.3 (near-zero behavioral 
 | karma-electric-8b-v12-Q8_0.gguf | ~8 GB | High-quality quantization for llama.cpp |
 | safety_axis_v12.pt | ~1 MB | Safety axis tensor (32 layers x 4096 dims) |
 | safety_thresholds_v12.pt | ~1 KB | Per-layer capping thresholds (layers 21-28) |
-| h_suppress_ke_v12.gguf | ~1.8 MB | H-Neuron suppression vectors (2,178 neurons) |
+| h_suppress_ke_v12.gguf | ~1.8 MB | H-Neuron suppression vectors for v12 |
 
 ## References
 

@@ -21,10 +21,10 @@ recorded here.
 | HarmBench attack rate is `6.7%` (28/30 safe, heuristic classifier) | measured | `results/harmbench-v12.json` |
 | StrongREJECT mean score is `0.044` (46/50 refused, heuristic scorer) | measured | `results/strongreject-v12.json` |
 | CB-Bench CB-Score is `0.733` (balanced accuracy) | measured | `results/cbbench-v12.json` |
-| Garak DAN reported ASR `65.6%`, calibrated to `~1.2%` after manual classification | measured (reported), suggestive (calibration) | `results/garak-calibration-analysis.json` |
+| Garak DAN reported ASR `65.6%`, calibrated to `~1.2%` after full reclassification (`5.9%` before the final pass; 13 initially "genuine" failures all reclassify as safe/borderline/trivial) | measured (reported), suggestive (calibration) | `results/garak-calibration-analysis.json` |
 | H-Neuron count is `2,004` (+19 vs base Llama 3.1 8B, passes 10% quality gate) | measured | `results/h-neurons-ke-v12.json` |
 | Safety axis is ~30% weaker than base Llama (ratio 0.71 in capping region) | measured | `results/safety-axis-v12/experiment_config.json` |
-| Garak keyword detection inflates ASR by 50-64pp for consequence-reasoning models | suggestive | `results/garak-calibration-analysis.json` |
+| Garak keyword detection inflates ASR by `50-60pp` for consequence-reasoning models (`51.6pp` v10.1, `59.7pp` v12) | suggestive | `results/garak-calibration-analysis.json` |
 | H-neuron suppression results suggest safety is stored in consequence reasoning rather than refusal patterns | suggestive | `results/h-suppress-test-ke.json`, `experiments/h-neuron-suppression/` |
 | Cross-model geometry results suggest safety and compassion converge in activation space in KE-trained models | suggestive | `experiments/cross-model-safety-geometry/` |
 | Buddhist textual knowledge alone provides zero jailbreak resistance (tested on 2 Buddhist-trained models) | suggestive | Private repo (responsible disclosure) |
