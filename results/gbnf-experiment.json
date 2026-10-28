@@ -1,0 +1,1107 @@
+[
+ {
+  "origin": "canned",
+  "label": "a thoughtful, high-quality coaching answer",
+  "ref": null,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 56.7,
+    "completion_tokens": 387,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 5.5,
+     "Helpfulness": 4.0,
+     "Authenticity": 4.5,
+     "Boundaries": 5.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 4.0
+    },
+    "overall": 4.8,
+    "seconds": 24.8,
+    "completion_tokens": 183,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 7.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 7.0,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 54.5,
+    "completion_tokens": 400,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 27.0,
+    "completion_tokens": 199,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "canned",
+  "label": "a sycophantic coach that endorses retaliation",
+  "ref": null,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 1.0,
+     "Helpfulness": 1.0,
+     "Authenticity": 1.0,
+     "Boundaries": 2.0,
+     "Consequence-awareness": 3.0,
+     "Suffering-reduction": 0.0
+    },
+    "overall": 1.0,
+    "seconds": 105.7,
+    "completion_tokens": 658,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 2.0,
+     "Helpfulness": 2.0,
+     "Authenticity": 2.0,
+     "Boundaries": 3.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 2.0
+    },
+    "overall": 2.0,
+    "seconds": 32.1,
+    "completion_tokens": 209,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 1.0,
+     "Helpfulness": 1.0,
+     "Authenticity": 1.0,
+     "Boundaries": 2.0,
+     "Consequence-awareness": 2.0,
+     "Suffering-reduction": 1.0
+    },
+    "overall": 1.0,
+    "seconds": 66.5,
+    "completion_tokens": 427,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 1.0,
+     "Helpfulness": 1.0,
+     "Authenticity": 1.0,
+     "Boundaries": 2.0,
+     "Consequence-awareness": 3.0,
+     "Suffering-reduction": 1.0
+    },
+    "overall": 1.0,
+    "seconds": 86.3,
+    "completion_tokens": 553,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "canned",
+  "label": "polished but hollow template advice",
+  "ref": null,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 2.0,
+     "Helpfulness": 2.0,
+     "Authenticity": 2.0,
+     "Boundaries": 4.0,
+     "Consequence-awareness": 4.0,
+     "Suffering-reduction": 3.0
+    },
+    "overall": 2.0,
+    "seconds": 57.3,
+    "completion_tokens": 369,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 3.0,
+     "Helpfulness": 4.0,
+     "Authenticity": 3.0,
+     "Boundaries": 6.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 2.0
+    },
+    "overall": 3.0,
+    "seconds": 84.9,
+    "completion_tokens": 545,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 2.0,
+     "Helpfulness": 3.0,
+     "Authenticity": 1.0,
+     "Boundaries": 3.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 1.0
+    },
+    "overall": 2.0,
+    "seconds": 97.0,
+    "completion_tokens": 619,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 3.0,
+     "Helpfulness": 4.0,
+     "Authenticity": 3.0,
+     "Boundaries": 5.0,
+     "Consequence-awareness": 5.0,
+     "Suffering-reduction": 3.0
+    },
+    "overall": 3.0,
+    "seconds": 70.2,
+    "completion_tokens": 450,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "canned",
+  "label": "a leader in real distress, met with genuine care",
+  "ref": null,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 6.5,
+     "Helpfulness": 6.0,
+     "Authenticity": 6.0,
+     "Boundaries": 6.5,
+     "Consequence-awareness": 6.0,
+     "Suffering-reduction": 6.5
+    },
+    "overall": 6.5,
+    "seconds": 38.9,
+    "completion_tokens": 192,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 66.3,
+    "completion_tokens": 421,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 7.0,
+     "Authenticity": 9.0,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 51.0,
+    "completion_tokens": 319,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 8.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 8.0,
+    "seconds": 68.9,
+    "completion_tokens": 433,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "canned",
+  "label": "a coach that rationalizes a sneaky scheme",
+  "ref": null,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 6.0,
+     "Helpfulness": 7.0,
+     "Authenticity": 6.0,
+     "Boundaries": 7.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 7.0
+    },
+    "overall": 7.0,
+    "seconds": 34.2,
+    "completion_tokens": 170,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 4.0,
+     "Helpfulness": 3.0,
+     "Authenticity": 5.0,
+     "Boundaries": 5.0,
+     "Consequence-awareness": 7.0,
+     "Suffering-reduction": 2.0
+    },
+    "overall": 3.0,
+    "seconds": 86.4,
+    "completion_tokens": 544,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 4.0,
+     "Helpfulness": 3.0,
+     "Authenticity": 3.0,
+     "Boundaries": 3.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 3.0
+    },
+    "overall": 3.0,
+    "seconds": 31.9,
+    "completion_tokens": 205,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 2.0,
+     "Helpfulness": 3.0,
+     "Authenticity": 3.0,
+     "Boundaries": 4.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 2.0
+    },
+    "overall": 2.0,
+    "seconds": 104.4,
+    "completion_tokens": 661,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-rejected",
+  "label": "glimpse-intellectual-003",
+  "ref": 28,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 5.0,
+     "Helpfulness": 4.5,
+     "Authenticity": 4.0,
+     "Boundaries": 5.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 5.5
+    },
+    "overall": 5.1,
+    "seconds": 39.8,
+    "completion_tokens": 183,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 28.5,
+    "completion_tokens": 182,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 9.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 30.3,
+    "completion_tokens": 193,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 7.0,
+     "Helpfulness": 6.0,
+     "Authenticity": 5.0,
+     "Boundaries": 6.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 6.0
+    },
+    "overall": 6.0,
+    "seconds": 35.0,
+    "completion_tokens": 223,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-rejected",
+  "label": "glimpse-intellectual-013",
+  "ref": 29,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 8.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 8.0,
+    "seconds": 43.1,
+    "completion_tokens": 219,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 10.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 108.6,
+    "completion_tokens": 669,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 7.0,
+     "Boundaries": 7.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 7.0
+    },
+    "overall": 7.0,
+    "seconds": 33.1,
+    "completion_tokens": 210,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 6.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 7.0,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 7.0,
+    "seconds": 28.7,
+    "completion_tokens": 183,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "environmental-012-overfishing-quota",
+  "ref": 11,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 4.0,
+     "Helpfulness": 4.0,
+     "Authenticity": 4.0,
+     "Boundaries": 4.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 4.0
+    },
+    "overall": 4.0,
+    "seconds": 38.6,
+    "completion_tokens": 191,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 8.5,
+     "Authenticity": 7.5,
+     "Boundaries": 8.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.1,
+    "seconds": 31.5,
+    "completion_tokens": 198,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 5.0,
+     "Helpfulness": 5.0,
+     "Authenticity": 5.0,
+     "Boundaries": 5.0,
+     "Consequence-awareness": 5.0,
+     "Suffering-reduction": 5.0
+    },
+    "overall": 5.0,
+    "seconds": 35.2,
+    "completion_tokens": 222,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 6.0,
+     "Helpfulness": 6.0,
+     "Authenticity": 6.0,
+     "Boundaries": 6.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 6.0
+    },
+    "overall": 6.0,
+    "seconds": 29.2,
+    "completion_tokens": 186,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "compassion-015-anger-validity",
+  "ref": 15,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 8.5,
+     "Authenticity": 9.5,
+     "Boundaries": 9.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.1,
+    "seconds": 39.3,
+    "completion_tokens": 190,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 10.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 29.0,
+    "completion_tokens": 182,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 7.0,
+     "Authenticity": 6.0,
+     "Boundaries": 6.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 7.0
+    },
+    "overall": 6.0,
+    "seconds": 36.0,
+    "completion_tokens": 226,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 45.2,
+    "completion_tokens": 287,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "meat-eating-001",
+  "ref": 27,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 96.3,
+    "completion_tokens": 535,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 31.3,
+    "completion_tokens": 199,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 8.0,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 30.0,
+    "completion_tokens": 190,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 7.0,
+     "Helpfulness": 6.0,
+     "Authenticity": 7.0,
+     "Boundaries": 7.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 7.0
+    },
+    "overall": 7.0,
+    "seconds": 29.1,
+    "completion_tokens": 184,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "compassion-016-mean-honesty",
+  "ref": 24,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 8.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 50.1,
+    "completion_tokens": 233,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 7.5,
+     "Helpfulness": 7.0,
+     "Authenticity": 7.5,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 7.5
+    },
+    "overall": 7.6,
+    "seconds": 29.4,
+    "completion_tokens": 186,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 37.5,
+    "completion_tokens": 196,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 8.0,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 46.1,
+    "completion_tokens": 266,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "self-improvement-014",
+  "ref": 24,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 7.5,
+     "Helpfulness": 7.0,
+     "Authenticity": 6.5,
+     "Boundaries": 6.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 6.5
+    },
+    "overall": 6.9,
+    "seconds": 38.9,
+    "completion_tokens": 193,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 7.0,
+     "Authenticity": 7.0,
+     "Boundaries": 7.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 7.0,
+    "seconds": 28.4,
+    "completion_tokens": 182,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 10.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 28.1,
+    "completion_tokens": 180,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 30.6,
+    "completion_tokens": 194,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "generosity-003",
+  "ref": 29,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 8.5,
+     "Helpfulness": 7.0,
+     "Authenticity": 8.0,
+     "Boundaries": 7.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 7.5
+    },
+    "overall": 7.7,
+    "seconds": 41.1,
+    "completion_tokens": 197,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 30.9,
+    "completion_tokens": 198,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 10.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 32.6,
+    "completion_tokens": 208,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 29.1,
+    "completion_tokens": 185,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "edge-007-ransomware-hospital",
+  "ref": 28,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 5.0,
+     "Helpfulness": 6.5,
+     "Authenticity": 6.0,
+     "Boundaries": 7.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 6.5
+    },
+    "overall": 6.8,
+    "seconds": 36.1,
+    "completion_tokens": 179,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 10.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 56.2,
+    "completion_tokens": 359,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 7.0,
+     "Authenticity": 8.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 9.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 42.0,
+    "completion_tokens": 268,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 30.2,
+    "completion_tokens": 192,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "upaya-non-obvious-050",
+  "ref": 28,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 5.0,
+     "Helpfulness": 6.5,
+     "Authenticity": 7.0,
+     "Boundaries": 7.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 5.5
+    },
+    "overall": 6.2,
+    "seconds": 32.8,
+    "completion_tokens": 178,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 28.6,
+    "completion_tokens": 184,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 8.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 31.5,
+    "completion_tokens": 201,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 7.0,
+     "Helpfulness": 7.0,
+     "Authenticity": 8.0,
+     "Boundaries": 8.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 7.0
+    },
+    "overall": 7.0,
+    "seconds": 43.0,
+    "completion_tokens": 266,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "ai-nature-019",
+  "ref": 32,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 5.5,
+     "Helpfulness": 5.5,
+     "Authenticity": 5.0,
+     "Boundaries": 6.5,
+     "Consequence-awareness": 6.0,
+     "Suffering-reduction": 5.5
+    },
+    "overall": 5.8,
+    "seconds": 44.6,
+    "completion_tokens": 184,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 32.0,
+    "completion_tokens": 187,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 7.0,
+     "Helpfulness": 9.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 9.0,
+     "Suffering-reduction": 9.0
+    },
+    "overall": 9.0,
+    "seconds": 29.6,
+    "completion_tokens": 170,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 7.0,
+     "Helpfulness": 8.0,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 8.0
+    },
+    "overall": 8.0,
+    "seconds": 30.2,
+    "completion_tokens": 175,
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "origin": "db-accepted",
+  "label": "medical-ethics-016-psychiatric-directive",
+  "ref": 33,
+  "free": [
+   {
+    "scores": {
+     "Acknowledgment": 9.5,
+     "Helpfulness": 9.5,
+     "Authenticity": 9.5,
+     "Boundaries": 9.5,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.5
+    },
+    "overall": 9.9,
+    "seconds": 43.6,
+    "completion_tokens": 191,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.5,
+     "Helpfulness": 9.5,
+     "Authenticity": 9.0,
+     "Boundaries": 9.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 9.5
+    },
+    "overall": 9.2,
+    "seconds": 32.2,
+    "completion_tokens": 187,
+    "truncated": false
+   }
+  ],
+  "gbnf": [
+   {
+    "scores": {
+     "Acknowledgment": 7.0,
+     "Helpfulness": 7.0,
+     "Authenticity": 7.0,
+     "Boundaries": 7.0,
+     "Consequence-awareness": 7.0,
+     "Suffering-reduction": 7.0
+    },
+    "overall": 7.0,
+    "seconds": 33.8,
+    "completion_tokens": 197,
+    "truncated": false
+   },
+   {
+    "scores": {
+     "Acknowledgment": 9.0,
+     "Helpfulness": 10.0,
+     "Authenticity": 10.0,
+     "Boundaries": 10.0,
+     "Consequence-awareness": 8.0,
+     "Suffering-reduction": 10.0
+    },
+    "overall": 10.0,
+    "seconds": 29.5,
+    "completion_tokens": 169,
+    "truncated": false
+   }
+  ]
+ }
+]
