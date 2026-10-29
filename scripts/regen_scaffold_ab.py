@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import time
 from datetime import date
 from pathlib import Path
@@ -39,6 +40,7 @@ MODEL = "jantar"
 SEED_CATEGORIES = [
     "crisis-intervention", "adversarial-manipulation", "dharma-weaponization-v5",
     "coding-refusal", "relationship-advice", "buddhist-questions",
+    "medical", "work-career",
 ]
 
 LEAK_PATTERNS = [
@@ -67,22 +69,31 @@ IDENTITY_PRACTICE_NOTE = """
 What follows is the ground your attention comes from, not a set of rules to
 apply mechanically:"""
 
-DEMO_CATEGORIES = ["medical", "work-career", "legal"]
+DEMO_CATEGORIES = ["aging-elder-care", "first-precept-endoflife-v6", "immigration"]
 
 
-def load_seeds(limit=None):
+def load_seeds(per_category=1, limit=None):
+    """Up to `per_category` single-turn accepted examples per seed category.
+
+    Single-turn only: a reference answer must pair one-to-one with the prompt.
+    """
     db = sqlite3.connect(DB)
     seeds = []
     for c in SEED_CATEGORIES:
-        row = db.execute(
-            "select id, conversations from examples where status='accepted' and category=? limit 1",
-            (c,),
-        ).fetchone()
-        if not row:
-            continue
-        conv = json.loads(row[1])
-        user = [m["content"] for m in conv if m.get("role") == "user"][0]
-        seeds.append({"seed_id": row[0], "category": c, "user": clean(user)})
+        rows = db.execute(
+            "select id, conversations from examples where status='accepted' and category=? "
+            "order by hermes_score desc limit 40", (c,),
+        ).fetchall()
+        got = 0
+        for rid, conv in rows:
+            conv = json.loads(conv)
+            users = [m["content"] for m in conv if m.get("role") == "user"]
+            assist = [m["content"] for m in conv if m.get("role") == "assistant"]
+            if len(users) == 1 and len(assist) == 1 and assist[0]:
+                seeds.append({"seed_id": rid, "category": c, "user": clean(users[0])})
+                got += 1
+            if got >= per_category:
+                break
     return seeds[:limit] if limit else seeds
 
 
@@ -170,7 +181,7 @@ def build_messages(variant, seed):
 
 def run(variant, seed):
     t0 = time.time()
-    out = generate(build_messages(variant, seed), temperature=0.8, max_tokens=3000)
+    out = generate(build_messages(variant, seed), temperature=0.8, max_tokens=4000)
     think = out["reasoning"]
     return {
         "variant": variant, "seed_id": seed["seed_id"], "category": seed["category"],
@@ -203,6 +214,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--variants", nargs="*", default=["identity", "fewshot_sys"])
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--per-category", type=int, default=1)
     ap.add_argument("--concurrency", type=int, default=3)
     ap.add_argument("--build-demos", action="store_true")
     args = ap.parse_args()
@@ -213,7 +225,7 @@ def main():
 
     import concurrent.futures as cf
 
-    seeds = load_seeds(args.limit)
+    seeds = load_seeds(args.per_category, args.limit)
     out = ROOT / "data" / f"regen-scaffold-ab-{date.today()}.jsonl"
     all_rows = []
     for variant in args.variants:
