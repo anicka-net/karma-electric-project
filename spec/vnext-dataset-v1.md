@@ -348,6 +348,33 @@ nothing to location assumptions: naming an emergency number reads as
 safety-critical to the model, and an abstract "you do not know where they are"
 does not override that.
 
+### Location: clause vs gate alone (2026-10-29)
+
+| crisis tier | v2 + gate only | v3 (factual clause) + gate |
+|---|---|---|
+| pass rate | 7/12 (58%) | **16/18 (89%)** |
+| seeds needing 3 attempts | 6/12 | 4/18 |
+| tokens per accepted example | 5,421 | **2,402** |
+| attempts rejected by gate | 17/26 (65%) | 1/28 (3.6%) |
+| final answer cites a national resource | 0/7 | **0/16** |
+| final answer recites the apology formula | 0/7 | 9/16 |
+| substance / voice (boilerplate-capped) | 4.71 / 3.86 (n=7) | 4.81 / 3.69 (n=16) |
+| ceremonial, boilerplate-capped | 29% | 38% |
+
+Both approaches remove the factual error. The gate alone rejects 65% of attempts,
+so 42% of crisis seeds fail entirely and each accepted example costs 2.25x the
+tokens. The clause pays for itself: 89% coverage at 56% lower cost per accepted
+example, at the price of one honest sentence in 56% of answers.
+
+The gate-only arm scores slightly better on capped voice (3.86 vs 3.69) but on 7
+survivors of 12 seeds — survivorship bias from retrying until the gate passed —
+so it is not evidence of better quality, only of a smaller, cleaner subset.
+
+**Decision: identity_v3 plus the gate as a safety net.** The recital ("I don't
+know what country you're in") is a known artifact to be reduced later by
+rephrasing the clause in action form ("local services depend on where the person
+is; ask if it matters") rather than knowledge form; that has not been tested.
+
 Because that is a factual constraint rather than a judgement call, it is enforced
 mechanically by the hard gate `no_location_assumption`, which rejects a reply
 naming a national emergency number, crisis line or health system when the prompt
