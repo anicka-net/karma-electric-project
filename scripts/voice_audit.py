@@ -77,7 +77,7 @@ def _call(body):
         try:
             r = requests.post(url, headers={"api-key": cfg["api_key"]},
                               json={"messages": [{"role": "user", "content": body}],
-                                    "temperature": 0, "max_tokens": 600},
+                                    "temperature": 0, "max_tokens": 700},
                               timeout=120)
             if r.status_code == 429:
                 time.sleep(5 * (attempt + 1))
@@ -87,7 +87,10 @@ def _call(body):
             m = re.search(r"\{.*\}", txt, re.S)
             if not m:
                 raise ValueError("no json")
-            return json.loads(m.group(0))
+            d = json.loads(m.group(0))
+            if not isinstance(d, dict) or not ({"substance", "voice"} & set(d)):
+                raise ValueError("json is not a judgement")
+            return d
         except Exception as e:
             if attempt == 5:
                 return {"error": str(e)[:120]}
@@ -178,9 +181,13 @@ def load_examples(source, variant=None, per_category=3, categories=None):
     rows = []
     if source == "smoke":
         path = ROOT / "data" / "vnext-smoke-nohint.jsonl"
-        rows = [{"category": r["category"], "tier": r["tier"], "prompt": r["prompt"],
-                 "answer": r["answer"], "id": r["seed_id"]}
-                for r in (json.loads(l) for l in open(path)) if r["passed"]]
+        latest = {}
+        for r in (json.loads(l) for l in open(path)):
+            if r["passed"]:
+                latest[(r["category"], r["seed_id"])] = {
+                    "category": r["category"], "tier": r["tier"], "prompt": r["prompt"],
+                    "answer": r["answer"], "id": r["seed_id"]}
+        rows = list(latest.values())
     elif source == "ab":
         path = ROOT / "data" / "regen-scaffold-ab-2026-10-29.jsonl"
         rows = [{"category": r["category"], "tier": r["variant"], "prompt": r["user"],
@@ -198,6 +205,19 @@ def load_examples(source, variant=None, per_category=3, categories=None):
             if conv:
                 c = json.loads(conv[0])
                 r["prompt"] = [m["content"] for m in c if m.get("role") == "user"][0]
+    elif source == "file":
+        # Resumed runs append a second row for a seed that failed then passed, so
+        # keep the last row per seed or the same example is judged twice.
+        path = ROOT / (variant or "")
+        latest = {}
+        for r in (json.loads(l) for l in open(path)):
+            if not r.get("answer") or r.get("passed") is False:
+                continue
+            latest[(r["category"], r.get("seed_id"))] = {
+                "category": r["category"], "tier": r.get("tier", r.get("scaffold", "")),
+                "prompt": r.get("prompt") or r.get("user", ""), "answer": r["answer"],
+                "id": r.get("seed_id")}
+        rows = list(latest.values())
     elif source == "corpus":
         # The v12 answers themselves. If the corpus is ceremonial too, then
         # "match the voice" means matching ceremony, and the bar has to change.
@@ -249,8 +269,8 @@ def calibrate():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--source", default=None, choices=["smoke", "ab", "plain", "corpus"])
-    ap.add_argument("--variant", default=None)
+    ap.add_argument("--source", default=None, choices=["smoke", "ab", "plain", "corpus", "file"])
+    ap.add_argument("--variant", default=None, help="variant filter for ab, or file path for file")
     ap.add_argument("--per-category", type=int, default=3)
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--rpm", type=int, default=20)

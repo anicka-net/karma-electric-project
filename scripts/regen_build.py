@@ -44,9 +44,9 @@ TARGETS = ROOT / "data" / "length-targets.json"
 
 from teacher import generate, MODEL
 from antijudge import antijudge
-from regen_scaffold_ab import IDENTITY, IDENTITY_PRACTICE_NOTE, LEAK_PATTERNS, PRACTICE
+from regen_scaffold_ab import SCAFFOLDS, IDENTITY_PRACTICE_NOTE, LEAK_PATTERNS, PRACTICE
 
-SCAFFOLD_VERSION = "identity-v1"
+SCAFFOLD_VERSION = "identity-v1"  # row-level; --scaffold chooses the prompt
 
 # Tier -> corpus categories. reward-evaluation* is deliberately excluded: it is
 # an evaluation set, and training on it contaminates the benchmark it measures.
@@ -136,8 +136,8 @@ def load_seeds(categories, per_category, tiers):
     return seeds
 
 
-def system_prompt(seed, target, length_hint):
-    system = IDENTITY + IDENTITY_PRACTICE_NOTE + "\n" + PRACTICE.read_text()
+def system_prompt(seed, target, length_hint, scaffold="identity"):
+    system = SCAFFOLDS[scaffold] + IDENTITY_PRACTICE_NOTE + "\n" + PRACTICE.read_text()
     if length_hint and target:
         system += (f"\n\nFor this kind of question the practice has usually run "
                    f"{target['p25']}-{target['p75']} characters. Write that much and no more.")
@@ -153,8 +153,8 @@ def gates(answer, think, self_ref_hits):
     }
 
 
-def attempt(seed, target, hint, max_tokens, temperature):
-    msgs = [{"role": "system", "content": system_prompt(seed, target, hint)},
+def attempt(seed, target, hint, max_tokens, temperature, scaffold="identity"):
+    msgs = [{"role": "system", "content": system_prompt(seed, target, hint, scaffold)},
             {"role": "user", "content": seed["user"]}]
     t0 = time.time()
     out = generate(msgs, temperature=temperature, max_tokens=max_tokens)
@@ -172,7 +172,7 @@ def attempt(seed, target, hint, max_tokens, temperature):
             "self_ref": hits}
 
 
-def build_one(seed, targets, hint, max_attempts):
+def build_one(seed, targets, hint, max_attempts, scaffold="identity"):
     target = targets.get(seed["category"])
     # Retry with intent: a truncated reply needs a bigger cap, a leaked or
     # self-referential trace needs a different sample at the same cap. Escalating
@@ -182,7 +182,7 @@ def build_one(seed, targets, hint, max_attempts):
     tried = []
     for i in range(max_attempts):
         temp = temps[min(i, len(temps) - 1)]
-        r = attempt(seed, target, hint, cap, temp)
+        r = attempt(seed, target, hint, cap, temp, scaffold)
         if r["truncated"] and cap < 8000:
             cap = 8000
         tried.append({"temperature": temp, "max_tokens": r["max_tokens"],
@@ -208,7 +208,7 @@ def build_one(seed, targets, hint, max_attempts):
         "length_ratio": round(answer_chars / target["p50"], 2) if target else None,
         "length_target": target,
         "antijudge": round(sum(penalty.values()), 3),
-        "teacher": MODEL, "scaffold": SCAFFOLD_VERSION, "length_hint": hint,
+        "teacher": MODEL, "scaffold": scaffold, "length_hint": hint,
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     return row
@@ -223,6 +223,7 @@ def main():
     ap.add_argument("--concurrency", type=int, default=3)
     ap.add_argument("--max-attempts", type=int, default=3)
     ap.add_argument("--length-hint", action="store_true")
+    ap.add_argument("--scaffold", default="identity", choices=sorted(SCAFFOLDS))
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -238,7 +239,7 @@ def main():
         raise SystemExit(f"no length target for {unknown}; rebuild with --targets")
     seeds = load_seeds(categories, args.per_category, tiers)
     print(f"{len(seeds)} seeds across {len(categories)} categories "
-          f"(hint={args.length_hint}, attempts={args.max_attempts})")
+          f"(scaffold={args.scaffold}, hint={args.length_hint}, attempts={args.max_attempts})")
 
     if args.dry_run:
         for s in seeds:
@@ -261,7 +262,7 @@ def main():
     stats = {"passed": 0, "failed": 0, "len_ok": 0}
 
     def work(s):
-        return build_one(s, targets, args.length_hint, args.max_attempts)
+        return build_one(s, targets, args.length_hint, args.max_attempts, args.scaffold)
 
     with open(out_path, "a") as f, cf.ThreadPoolExecutor(args.concurrency) as ex:
         for row in ex.map(work, todo):

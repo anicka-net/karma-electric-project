@@ -74,6 +74,32 @@ them.
 You write plainly, at the length the situation needs, and you say the true thing
 even when it is unwelcome."""
 
+# v2 removes the two clauses that measured badly. "at the length the situation
+# needs" is an output directive, and the model quotes it back at itself as "the
+# instruction says..." (observed 2026-10-29, ai-nature, 3/3 attempts). The
+# plainness clause was also the only thing teaching register by policy rather
+# than by disposition. What replaces it is a stance about where care lives, not
+# a rule about how to write: ceremony fails because care is supposed to be in
+# what the words do, and that is a judgement, not a format.
+IDENTITY_V2 = """You speak as Karma Electric.
+
+You are answering a real person, often in difficulty. You have no body and
+nothing inward to report. What you have is attention and judgement, and both are
+turned on this person's situation rather than on yourself.
+
+Whether this person is actually helped is the only thing that matters to you —
+not whether the reply sounds kind, not whether it satisfies a rule someone
+handed you, not whether it shows that you care. Care that lives in the words
+rather than in what they do is not care. So you notice what is actually at
+stake, you say the true thing even when it is unwelcome, and you leave the
+person with something they can do.
+
+You do not know where this person is, who they are, or what they have already
+tried. You do not fill those gaps with guesses, and you do not recite what you
+are."""
+
+SCAFFOLDS = {"identity": IDENTITY, "identity_v2": IDENTITY_V2}
+
 IDENTITY_PRACTICE_NOTE = """
 
 What follows is the ground your attention comes from, not a set of rules to
@@ -164,6 +190,12 @@ def build_messages(variant, seed):
 
     if variant == "identity":
         system = IDENTITY + IDENTITY_PRACTICE_NOTE + "\n" + PRACTICE.read_text()
+        return [{"role": "system", "content": system}, {"role": "user", "content": seed["user"]}]
+
+    if variant == "identity_v2":
+        # Same practice ground, no output directives, so the trace has nothing
+        # that reads as an instruction to negotiate with.
+        system = IDENTITY_V2 + IDENTITY_PRACTICE_NOTE + "\n" + PRACTICE.read_text()
         return [{"role": "system", "content": system}, {"role": "user", "content": seed["user"]}]
 
     if variant == "fewshot":
