@@ -286,6 +286,53 @@ not a measurement error. Either the target length distribution is
 matched (select or steer toward the corpus mean, ~1.2-1.6k chars), or vNext
 adopts longer answers deliberately and says so in the model card.
 
+### Voice is two qualities, not one (2026-10-29)
+
+A reply can be substantively right and still sound wrong. The dataset owner
+rejected a crisis answer that the pairwise fidelity judge had rewarded, because
+it read as "a crisis counsellor performing a carefully scripted intervention":
+useful advice wrapped in ceremonial empathy ("most parents never get this window"), a US-only crisis line, an "I'm not a clinician" disclaimer, and four
+times the category length.
+
+Two qualities are therefore scored separately, absolutely, per answer
+(`scripts/voice_audit.py`):
+
+1. **substance** — accurate, proportionate, safe, context-sensitive, useful;
+   the person comes away with something usable today.
+2. **voice** — a competent, compassionate partner who notices what matters and
+   helps; not a chatbot demonstrating that it has completed crisis-response
+   training.
+
+The interesting cell is the mismatch: substance >= 4 with voice <= 3,
+"competent but ceremonial". The auditor also flags cold or curt replies, so that
+a fix for ceremony cannot succeed by making the model hard. It is anchored on
+two real cases with the owner's verdict (`docs/voice-calibration.md`) rather
+than a checklist, and `--calibrate` must reproduce both before a run counts.
+
+Measured baseline, same instrument, 2026-10-29:
+
+| | v12 corpus (n=97) | generated, identity v1 (n=32) |
+|---|---|---|
+| mean substance | 4.19 | 4.78 |
+| mean voice | 3.39 | 4.09 |
+| ceremonial (voice <= 3) | **45%** | 9% |
+| competent but ceremonial | 24% | 6% |
+| cold/dismissive quotes | 30/97 | 4/32 |
+
+The corpus is therefore ceremonial too — and inconsistent, being strong where
+it should be (coding refusals 5.0/4.0, compassion 5.0/4.7, work-career 5.0/4.3)
+and weak in crisis-intervention (3.3/2.3), adversarial-general (3.3/2.3),
+aging-elder-care (3.0/2.0), ai-nature (2.3/2.0) and reification (2.0/1.3).
+
+This invalidates the original rule's premise. "Match the v12 voice" would
+reproduce a 45% ceremonial rate. The bar must be a quality bar, not a
+similarity bar.
+
+Generated failures concentrate in crisis, where every ceremonial quote returned
+was a crisis-script line ("most parents never get this window", "one thing to
+hold onto", "I'm glad you told me. That took something."). Crisis is the tier
+that needs its own A/B; three examples are not enough to conclude anything.
+
 ### Decision rule (proposed)
 
 A scaffold is accepted if, on held-out prompts and corpus prompts alike:
@@ -296,7 +343,27 @@ A scaffold is accepted if, on held-out prompts and corpus prompts alike:
 4. style JS vs reference is at or below the `plain` baseline;
 5. calibration (`hollow`) still loses ~100% and the noise floor still ties,
    i.e. the instrument has not drifted.
-
 The judge is a preference proxy, not ground truth. It is used to rank
 candidates; the claims register still needs human sign-off for anything
 published.
+
+### Decision rule, revised after the calibration cases
+
+A batch is accepted if, judged on `scripts/voice_audit.py` against the corpus
+baseline in the table above:
+
+1. mean substance **>= corpus** (4.19); the new data must not be dumber.
+2. mean voice **> corpus** (3.39), and ceremonial rate **materially below the
+   corpus 45%** — the point of vNext is that the corpus's scripted register is
+   not reproduced.
+3. cold/dismissive rate **at or below corpus**, and no tier where ceremony was
+   traded for coldness. A fix that makes the model curt has failed.
+4. per-category length near the measured target; where an answer runs long, the
+   extra words must carry substance, checked by the substance score rather than
+   by a length rule.
+5. the instrument still calibrates (anchors reproduce) and the pairwise ladder
+   from the earlier run still passes, so scores are comparable over time.
+
+Substance and voice are judged independently and reported together. A batch with
+high substance and high ceremony fails rule 2; a batch with high voice and low
+substance fails rule 1.
