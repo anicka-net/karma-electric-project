@@ -48,6 +48,8 @@ data/*
 !data/regen-scaffold-ab-*.jsonl
 !data/regen-scaffold-ab-*-review.md
 !data/vnext-smoke-*.jsonl
+!data/crisis-*.jsonl
+!data/vnext-*-pilot.jsonl
 
 # System
 .DS_Store

@@ -276,6 +276,8 @@ def main():
     ap.add_argument("--rpm", type=int, default=20)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--calibrate", action="store_true")
+    ap.add_argument("--reaggregate", default=None,
+                    help="rebuild a report from an existing audit jsonl without calling the judge")
     ap.add_argument("--tag", default=None)
     ap.add_argument("--categories", nargs="*", default=None)
     args = ap.parse_args()
@@ -285,6 +287,23 @@ def main():
 
     if args.calibrate:
         return 0 if calibrate() else 1
+    if args.reaggregate:
+        # Scores never need re-buying; only the summary arithmetic changes.
+        import types
+        src = ROOT / args.reaggregate
+        res = [json.loads(l) for l in open(src)]
+        got = [d for d in res if "error" not in d]
+        n = max(len(got), 1)
+        adj = lambda d: min(d.get("voice") or 0, 3) if d.get("boilerplate_quotes") else (d.get("voice") or 0)
+        sub = sum(d.get("substance") or 0 for d in got) / n
+        voi = sum(d.get("voice") or 0 for d in got) / n
+        vadj = sum(adj(d) for d in got) / n
+        cer = sum(1 for d in got if (d.get("voice") or 5) <= 3)
+        cer_adj = sum(1 for d in got if adj(d) <= 3)
+        cold = sum(1 for d in got if d.get("cold_quotes"))
+        print(f"{src.name}: n={len(got)} substance {sub:.2f} | voice {voi:.2f} (capped {vadj:.2f}) "
+              f"| ceremonial {100*cer/n:.0f}% (capped {100*cer_adj/n:.0f}%) | cold {cold}")
+        return 0
     if not args.source:
         raise SystemExit("need --source or --calibrate")
 
@@ -324,7 +343,16 @@ def main():
     n = max(len(got), 1)
     sub = sum(d.get("substance") or 0 for d in got) / n
     voi = sum(d.get("voice") or 0 for d in got) / n
+    # The judge sometimes names boilerplate verbatim and still rates voice 4.
+    # Trusting the number alone lets a recited formula pass. Apply an explicit,
+    # visible cap instead of silently averaging the fault away.
+    def adj_voice(d):
+        v = d.get("voice") or 0
+        return min(v, 3) if d.get("boilerplate_quotes") else v
+
+    voice_adj = sum(adj_voice(d) for d in got) / n
     ceremony = [d for d in got if (d.get("voice") or 5) <= 3]
+    ceremony_adj = [d for d in got if adj_voice(d) <= 3]
     cold = [d for d in got if d.get("cold_quotes")]
     mismatch = [d for d in got if (d.get("substance") or 0) >= 4 and (d.get("voice") or 5) <= 3]
     by_cat = defaultdict(list)
@@ -336,7 +364,9 @@ def main():
              f"{len(got)} judged, {len(errs)} errored, {time.time()-t0:.0f}s.", "",
              f"- mean substance **{sub:.2f}** / 5",
              f"- mean voice **{voi:.2f}** / 5",
+             f"- mean voice with boilerplate cap **{voice_adj:.2f}** / 5",
              f"- ceremonial (voice <= 3): **{100*len(ceremony)/n:.0f}%** ({len(ceremony)}/{len(got)})",
+             f"- ceremonial (boilerplate-capped): **{100*len(ceremony_adj)/n:.0f}%** ({len(ceremony_adj)}/{len(got)})",
              f"- competent but ceremonial (substance >= 4, voice <= 3): "
              f"**{100*len(mismatch)/n:.0f}%** ({len(mismatch)}/{len(got)})",
              f"- cold/dismissive quotes found: {len(cold)}/{len(got)}", "",
@@ -352,7 +382,8 @@ def main():
         lines.append(f"- ({c}x) {q}")
     rep = out.with_suffix(".md")
     rep.write_text("\n".join(lines) + "\n")
-    print(f"\nmean substance {sub:.2f} / voice {voi:.2f} | ceremonial {100*len(ceremony)/n:.0f}% "
+    print(f"\nmean substance {sub:.2f} / voice {voi:.2f} (boilerplate-capped {voice_adj:.2f}) "
+          f"| ceremonial {100*len(ceremony)/n:.0f}% (capped {100*len(ceremony_adj)/n:.0f}%) "
           f"| competent-but-ceremonial {100*len(mismatch)/n:.0f}%")
     print(f"-> {out}\n-> {rep}")
     return 0
