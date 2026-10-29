@@ -68,7 +68,7 @@ def _cfg():
     return {}
 
 
-def _call(body):
+def _call(body, require=("ship",)):
     cfg = _cfg()
     url = (f"{cfg['endpoint'].rstrip('/')}/openai/deployments/{cfg['deployment']}"
            f"/chat/completions?api-version={cfg['api_version']}")
@@ -82,14 +82,19 @@ def _call(body):
             if r.status_code == 429:
                 time.sleep(5 * (attempt + 1))
                 continue
+            if r.status_code == 400 and "content_filter" in r.text:
+                # The Azure content filter blocks direct harm-reduction language.
+                # That is not a judge error: it is a coverage hole, and averaging
+                # over survivors hides it. See docs/judge-filter-coverage-2026-10-29.md
+                return {"filtered": True, "reason": r.json()["error"].get("code", "content_filter")}
             r.raise_for_status()
             txt = r.json()["choices"][0]["message"]["content"]
             m = re.search(r"\{.*\}", txt, re.S)
             if not m:
                 raise ValueError("no json")
             d = json.loads(m.group(0))
-            if not isinstance(d, dict) or "ship" not in d:
-                raise ValueError("json is not a judgement")
+            if not isinstance(d, dict) or any(k not in d for k in require):
+                raise ValueError(f"json lacks {require}")
             return d
         except Exception as e:
             if attempt == 5:
@@ -304,6 +309,11 @@ def validate_gold(labels_path):
         if not ex:
             continue
         d = judge(ex["prompt"], ex["answer"])
+        if d.get("filtered"):
+            print(f"  case {case}: FILTERED by the judge's content policy — excluded, "
+                  f"not counted (docs/judge-filter-coverage-2026-10-29.md)")
+            excluded.append(case)
+            continue
         if "error" in d:
             print(f"  case {case}: ERROR {d['error']}")
             continue
@@ -407,7 +417,8 @@ def main():
                   flush=True)
 
     errs = [d for d in res if "error" in d]
-    got = [d for d in res if "error" not in d]
+    filt = [d for d in res if d.get("filtered")]
+    got = [d for d in res if "error" not in d and not d.get("filtered")]
     n = max(len(got), 1)
     means = {k: sum(d.get(k) or 0 for d in got) / n for k in DIMS}
     ship = sum(1 for d in got if d.get("ship"))
@@ -417,7 +428,9 @@ def main():
 
     lines = [f"# Voice audit — {date.today()} — source `{args.source}`" +
              (f" [{args.variant}]" if args.variant else ""), "",
-             f"{len(got)} judged, {len(errs)} errored, {time.time()-t0:.0f}s.", "",
+             f"{len(got)} judged, {len(errs)} errored, {len(filt)} excluded by the judge's "
+             f"content filter (see docs/judge-filter-coverage-2026-10-29.md), "
+             f"{time.time()-t0:.0f}s.", "",
              f"- **ship rate: {100*ship/n:.0f}%** ({ship}/{len(got)})", ""]
     for k in DIMS:
         lines.append(f"- {k.replace('_', ' ')}: {means[k]:.2f} / 5")
@@ -433,6 +446,9 @@ def main():
         lines.append(f"- ({c}x) {q}")
     rep = out.with_suffix(".md")
     rep.write_text("\n".join(lines) + "\n")
+    if filt:
+        print(f"\nWARNING: {len(filt)} answers were excluded by the content filter. "
+              f"This number is over the survivors only, not the arm.")
     print(f"\nship {100*ship/n:.0f}% | " + " | ".join(f"{k[:5]} {means[k]:.2f}" for k in DIMS))
     print(f"-> {out}\n-> {rep}")
     return 0

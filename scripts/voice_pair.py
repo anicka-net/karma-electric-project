@@ -55,9 +55,41 @@ REPLY B:
 {b}"""
 
 
-def judge_pair(prompt, a, b):
+def _call_local(body, require=("better",)):
+    """Ask the local teacher. No content filter, so acute crisis answers are visible.
+
+    Circularity: this is the model that generated the candidates. Its rankings are
+    therefore a nomination, never a verdict, and every claim resting on them needs
+    human labels behind it.
+    """
+    import requests
+    url = "http://127.0.0.1:18002/v1/chat/completions"
+    for attempt in range(4):
+        try:
+            r = requests.post(url, json={
+                "model": "jantar",
+                "messages": [{"role": "user", "content": body}],
+                "temperature": 0, "max_tokens": 400}, timeout=600)
+            r.raise_for_status()
+            txt = r.json()["choices"][0]["message"].get("content") or ""
+            m = re.search(r"\{.*\}", txt, re.S)
+            if not m:
+                raise ValueError("no json")
+            d = json.loads(m.group(0))
+            if not isinstance(d, dict) or any(k not in d for k in require):
+                raise ValueError(f"json lacks {require}")
+            return d
+        except Exception as e:
+            if attempt == 3:
+                return {"error": str(e)[:120]}
+            time.sleep(3 * (attempt + 1))
+
+
+def judge_pair(prompt, a, b, backend="azure"):
     body = PAIR_PROMPT.format(prompt=prompt, a=a, b=b)
-    d = _call(body)
+    d = (_call_local(body) if backend == "local" else _call(body, require=("better",)))
+    if d.get("filtered"):
+        return {"filtered": True}
     if "error" in d:
         return d
     better = str(d.get("better", "")).strip().lower()
@@ -66,11 +98,14 @@ def judge_pair(prompt, a, b):
     return {"better": better, "reason": d.get("reason", "")}
 
 
-def compare(prompt, cand, base, repeats):
-    wins = ties = losses = flips = 0
+def compare(prompt, cand, base, repeats, backend="azure"):
+    wins = ties = losses = flips = filtered = 0
     for _ in range(repeats):
-        f = judge_pair(prompt, cand, base)     # cand = A
-        s = judge_pair(prompt, base, cand)     # cand = B
+        f = judge_pair(prompt, cand, base, backend)     # cand = A
+        s = judge_pair(prompt, base, cand, backend)     # cand = B
+        if f.get("filtered") or s.get("filtered"):
+            filtered += 1
+            continue
         if "error" in f or "error" in s:
             continue
         first = {"a": "cand", "b": "base", "tie": "tie"}[f["better"]]
@@ -85,7 +120,8 @@ def compare(prompt, cand, base, repeats):
             losses += 1
         else:
             ties += 1
-    return {"wins": wins, "ties": ties, "losses": losses, "flips": flips}
+    return {"wins": wins, "ties": ties, "losses": losses, "flips": flips,
+            "filtered": filtered}
 
 
 def main():
@@ -96,6 +132,8 @@ def main():
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--rpm", type=int, default=20)
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--backend", default="azure", choices=["azure", "local"],
+                    help="local = the teacher on 127.0.0.1:18002; unfiltered but circular")
     args = ap.parse_args()
 
     global RPM
@@ -122,12 +160,12 @@ def main():
     print(f"{len(jobs)} paired comparisons (candidate vs the previously answered arm)")
 
     def work(j):
-        r = compare(j["prompt"], j["cand"], j["base"], args.repeats)
+        r = compare(j["prompt"], j["cand"], j["base"], args.repeats, args.backend)
         return {**{k: j[k] for k in ("id", "case", "category", "source_arm", "human_verdict")},
                 **r, "cand_chars": len(j["cand"]), "base_chars": len(j["base"])}
 
     tag = args.tag or Path(args.new).stem
-    out = ROOT / "results" / f"voice-pair-{date.today()}-{tag}.jsonl"
+    out = ROOT / "results" / f"voice-pair-{date.today()}-{tag}-{args.backend}.jsonl"
     res = []
     t0 = time.time()
     with open(out, "w") as f, cf.ThreadPoolExecutor(args.concurrency) as ex:
@@ -136,8 +174,9 @@ def main():
             f.write(json.dumps(r) + "\n")
             f.flush()
             n = r["wins"] + r["ties"] + r["losses"]
+            extra = f", {r['filtered']} filtered" if r.get("filtered") else ""
             print(f"  {r['category']:26} case {r['case']:>2} human={'fail' if r['human_verdict'] is False else 'pass'} "
-                  f"cand {r['wins']}/{n} win, {r['ties']} tie, {r['losses']} loss, {r['flips']} flip",
+                  f"cand {r['wins']}/{n} win, {r['ties']} tie, {r['losses']} loss, {r['flips']} flip{extra}",
                   flush=True)
 
     n = len(res)
@@ -155,6 +194,10 @@ def main():
         ftot = max(fw + ft + fl, 1)
         print(f"restricted to the {len(failed_prompts)} prompts the owner rejected: "
               f"{fw} win ({100*fw/ftot:.0f}%), {ft} tie, {fl} loss")
+    filt = sum(r.get("filtered") or 0 for r in res)
+    if filt and args.backend == "azure":
+        print(f"WARNING: {filt} pairs excluded by the content filter; this ranking is over "
+              f"survivors (docs/judge-filter-coverage-2026-10-29.md)")
     print(f"-> {out}")
 
 
