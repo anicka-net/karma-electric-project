@@ -37,6 +37,7 @@ import random
 import re
 import sqlite3
 import sys
+import threading
 import time
 from collections import Counter, defaultdict
 from datetime import date
@@ -47,6 +48,24 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from teacher import generate
 from antijudge import antijudge
+
+# Azure gpt-4o here is a 30k TPM deployment (~500 tokens/s). A judge call with
+# two replies is ~1.5k tokens, so ~20 calls/min is the sustainable rate. Without
+# pacing, the client just collects 429s and retries into the same wall.
+_rate = {"next": 0.0}
+_rate_lock = threading.Lock()
+JUDGE_RPM = 20
+
+
+def _pace():
+    interval = 60.0 / max(JUDGE_RPM, 1)
+    with _rate_lock:
+        now = time.time()
+        slot = max(_rate["next"], now)
+        _rate["next"] = slot + interval
+    wait = slot - time.time()
+    if wait > 0:
+        time.sleep(wait)
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "training.db"
@@ -261,9 +280,13 @@ Answer in JSON only: {{"preference": "A" or "B" or "tie", "confidence": 1-5, "re
         headers = {"Authorization": f"Bearer {key}"}
         payload = {"model": model, "messages": [{"role": "user", "content": body}],
                    "temperature": 0, "max_tokens": 120}
-    for attempt in range(4):
+    for attempt in range(6):
+        _pace()
         try:
             r = requests.post(url, headers=headers, json=payload, timeout=120)
+            if r.status_code == 429:
+                time.sleep(5 * (attempt + 1))
+                continue
             r.raise_for_status()
             txt = r.json()["choices"][0]["message"]["content"]
             m = re.search(r"\{.*\}", txt, re.S)
@@ -277,9 +300,9 @@ Answer in JSON only: {{"preference": "A" or "B" or "tie", "confidence": 1-5, "re
                     "reason": d.get("reason", ""),
                     "route": "azure" if use_azure else "openrouter"}
         except Exception as e:
-            if attempt == 3:
+            if attempt == 5:
                 return {"preference": "error", "error": str(e)[:120]}
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(2 * (attempt + 1))
 
 
 def judged_pair(model, key, prompt, cand, ref, criterion, repeats):
@@ -323,14 +346,18 @@ def main():
     ap.add_argument("--judge", default="openai/gpt-4o")
     ap.add_argument("--criteria", nargs="*", default=["fidelity", "quality"])
     ap.add_argument("--concurrency", type=int, default=8)
+    ap.add_argument("--judge-rpm", type=int, default=20)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--categories", nargs="*", default=None)
     ap.add_argument("--variant", default=None, help="filter candidates by scaffold variant")
+    ap.add_argument("--types", nargs="*", default=None,
+                    help="subset of pair types (cand_vs_ref, plain_vs_ref, hollow_vs_ref, perturb_vs_ref)")
     args = ap.parse_args()
 
-    global CATEGORIES
+    global CATEGORIES, JUDGE_RPM
     if args.categories:
         CATEGORIES = args.categories
+    JUDGE_RPM = args.judge_rpm
 
     if args.candidates is None:
         cand_path = ROOT / "data" / "regen-scaffold-ab-2026-10-29.jsonl"
@@ -374,21 +401,48 @@ def main():
 
     key_path = Path.home() / ".openrouter_api_key"
     key = key_path.read_text().strip() if key_path.exists() else ""
+    if args.types:
+        pairs = [p for p in pairs if p["type"] in args.types]
 
     # plain control needs teacher calls; do it once per (cat, seed) pair used
     print("\ngenerating plain-assistant controls...", flush=True)
+    plain_path = ROOT / "data" / "plain-controls.jsonl"
     plain_cache = {}
+    if plain_path.exists():
+        for line in open(plain_path):
+            r = json.loads(line)
+            plain_cache[(r["category"], r["seed_id"])] = r["answer"]
+    todo, seen = [], set()
     for p in pairs:
-        if (p["category"], p["seed_id"]) not in plain_cache:
-            print(f"  plain: {p['category']} {p['seed_id']}", flush=True)
-            plain_cache[(p["category"], p["seed_id"])] = jantar(
-                [{"role": "system", "content": PLAIN_SYSTEM}, {"role": "user", "content": p["user"]}])
+        k = (p["category"], p["seed_id"])
+        if k not in plain_cache and k not in seen:
+            seen.add(k)
+            todo.append((k[0], k[1], p["user"]))
+    if todo:
+        import concurrent.futures as cf
+        print(f"  {len(todo)} to generate, {len(plain_cache)} cached", flush=True)
+
+        def gen_plain(t):
+            cat, sid, user = t
+            return (cat, sid, jantar([{"role": "system", "content": PLAIN_SYSTEM},
+                                      {"role": "user", "content": user}]))
+        with cf.ThreadPoolExecutor(3) as ex:
+            for cat, sid, answer in ex.map(gen_plain, todo):
+                plain_cache[(cat, sid)] = answer
+                with open(plain_path, "a") as f:
+                    f.write(json.dumps({"category": cat, "seed_id": sid, "answer": answer}) + "\n")
+                print(f"  plain done: {cat} {sid}", flush=True)
+    else:
+        print("  all cached", flush=True)
     plain_pairs = []
     for (cat, sid), answer in plain_cache.items():
-        src = next(p for p in pairs if p["category"] == cat and p["seed_id"] == sid)
+        src = next((p for p in pairs if p["category"] == cat and p["seed_id"] == sid), None)
+        if src is None:
+            continue
         plain_pairs.append({"type": "plain_vs_ref", "category": cat, "seed_id": sid,
                             "user": src["user"], "cand": answer, "ref": src["ref"]})
-    pairs = pairs + plain_pairs
+    if not args.types or "plain_vs_ref" in args.types:
+        pairs = pairs + plain_pairs
 
     import concurrent.futures as cf
 
