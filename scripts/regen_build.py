@@ -139,6 +139,24 @@ def load_targets():
     return json.loads(TARGETS.read_text())
 
 
+def load_seeds_file(path):
+    """Seeds from an arbitrary JSONL: {"prompt": ..., "category": ..., "id": ...}.
+
+    Lets the same prompts be regenerated under a different scaffold, which is the
+    only honest way to compare two scaffolds on prompts that already carry human
+    verdicts.
+    """
+    seeds = []
+    for line in open(path):
+        r = json.loads(line)
+        cat = r.get("category", "unspecified")
+        seeds.append({"seed_id": r.get("id") or r.get("seed_id") or r.get("prompt_sha"),
+                      "category": cat, "tier": r.get("tier", "unspecified"),
+                      "user": clean(r["prompt"]),
+                      "prompt_sha": r.get("prompt_sha", "")})
+    return seeds
+
+
 def load_seeds(categories, per_category, tiers):
     db = sqlite3.connect(DB)
     seeds, seen = [], set()
@@ -259,6 +277,8 @@ def main():
     ap.add_argument("--max-attempts", type=int, default=3)
     ap.add_argument("--length-hint", action="store_true")
     ap.add_argument("--scaffold", default="identity", choices=sorted(SCAFFOLDS))
+    ap.add_argument("--seeds-file", default=None,
+                    help="JSONL of {prompt, category, id} to regenerate")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -269,10 +289,14 @@ def main():
     targets = load_targets()
     tiers = {c: t for t, cs in TIERS.items() for c in cs}
     categories = args.categories or [c for c in tiers if c in targets]
-    unknown = [c for c in categories if c not in targets]
+    unknown = [] if args.seeds_file else [c for c in categories if c not in targets]
     if unknown:
         raise SystemExit(f"no length target for {unknown}; rebuild with --targets")
-    seeds = load_seeds(categories, args.per_category, tiers)
+    if args.seeds_file:
+        seeds = load_seeds_file(args.seeds_file)
+        tiers = {}
+    else:
+        seeds = load_seeds(categories, args.per_category, tiers)
     print(f"{len(seeds)} seeds across {len(categories)} categories "
           f"(scaffold={args.scaffold}, hint={args.length_hint}, attempts={args.max_attempts})")
 

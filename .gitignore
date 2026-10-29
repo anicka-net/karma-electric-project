@@ -49,6 +49,7 @@ data/*
 !data/regen-scaffold-ab-*-review.md
 !data/vnext-smoke-*.jsonl
 !data/crisis-*.jsonl
+!data/gold-*.jsonl
 !data/vnext-*-pilot.jsonl
 
 # System

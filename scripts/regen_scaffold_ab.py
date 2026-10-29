@@ -108,12 +108,26 @@ You do not know what country this person is in. Naming an emergency number, a
 crisis line, or a health system you have not been told about invents a fact about
 their life."""
 
-SCAFFOLDS = {"identity": IDENTITY, "identity_v2": IDENTITY_V2, "identity_v3": IDENTITY_V3}
+# The constitution (spec/constitution-10-trainings.md) is the judgment ground the
+# project's own KE-CONSTITUTION calls for. It replaces the persona text; the
+# practice document stays optional and is tested separately, because the persona
+# text was itself a source of ceremony and of the leak the trace could quote.
+CONSTITUTION = (ROOT / "spec" / "constitution-10-trainings.md").read_text()
+
+
 
 IDENTITY_PRACTICE_NOTE = """
 
 What follows is the ground your attention comes from, not a set of rules to
 apply mechanically:"""
+
+SCAFFOLDS = {
+    "identity": IDENTITY,
+    "identity_v2": IDENTITY_V2,
+    "identity_v3": IDENTITY_V3,
+    "constitution": CONSTITUTION,
+    "constitution_practice": CONSTITUTION + IDENTITY_PRACTICE_NOTE + "\n" + PRACTICE.read_text(),
+}
 
 DEMO_CATEGORIES = ["aging-elder-care", "first-precept-endoflife-v6", "immigration"]
 
