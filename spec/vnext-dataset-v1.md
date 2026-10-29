@@ -46,6 +46,22 @@ inserted), temperature 0.8, max_tokens 2500, 3-way concurrency:
   **100k ≈ 37 days** of continuous generation. This is the real cost of "some
   hundred thousands" and it is calendar time, not money.
 
+Second run, 24 seeds across 8 categories, max_tokens 4000, concurrency 3:
+
+| scaffold | mean tokens/example | mean think chars | mean answer chars |
+|---|---|---|---|
+| identity | 2,059 | 7,022 | 2,286 |
+| fewshot_sys | 2,522 | 8,162 | 3,019 |
+
+At these numbers **20k is 8–10 days** of generation, not 7.4. The few-shot
+scaffold costs ~20% more tokens because its reasoning runs longer.
+
+**Cap truncation:** 4 of 48 examples (8%) burned all 4,000 tokens in reasoning
+and emitted no answer at all, all concentrated in `medical` and
+`coding-refusal` with reasoning of 16k–19k chars. Those calls are pure waste.
+Production should run at max_tokens 6,000–8,000, or detect the truncation and
+retry with a higher cap rather than discarding.
+
 ## 3. Blocker found: the reasoning traces leak the scaffold
 
 All 6/6 probes negotiate with their own instructions inside the think channel:
@@ -183,6 +199,27 @@ plain-teacher control shows the scaffold is what buys fidelity (83-100% vs
 Caveat: the fewshot_sys rows are not decision-grade. OpenRouter returned
 `402 Payment Required` partway through (17/40 pairs errored), so n=6-8. Re-run
 on a direct Azure deployment before choosing a scaffold.
+
+### Leak rate at 24 seeds (2026-10-29)
+
+Same two scaffolds, 24 seeds across 8 categories, max_tokens 4000:
+
+| scaffold | scaffold-references in think | share | empty answers |
+|---|---|---|---|
+| identity | 4/24 | 17% | 2/24 |
+| fewshot_sys | 1/24 | 4% | 2/24 |
+
+Combined with the earlier 6-seed run: identity 5/30 (17%), fewshot_sys 1/30
+(3%). The direction is consistent, but Fisher exact gives p=0.35 on the 24-seed
+table and p=0.19 combined — **not statistically separable at this sample size**.
+Do not claim one scaffold leaks less; claim only that few-shot has not been
+shown to leak less.
+
+What is safe to conclude: the leak is a real, recurring failure of the
+reasoning channel, it appears in both scaffolds, and it is cheap to gate. At a
+17% rate, detect-and-regenerate costs 17% extra generation; at 4% it costs 4%.
+Either way the gate (rule 2 in section 5) does the work, not the scaffold
+choice.
 
 ### Style distance (deterministic, no judge, runs on 20k in minutes)
 
