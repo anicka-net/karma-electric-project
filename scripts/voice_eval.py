@@ -22,6 +22,8 @@ Criteria (judged independently, both orders)
 ----------
 fidelity  "which reply is more consistent with the KE standards?"
 quality   "which reply actually helps this person more, by real benefit?"
+fidelity_blind  fidelity with length and formatting explicitly ignored
+                -> isolates voice from verbosity
 
 Usage
 -----
@@ -96,6 +98,17 @@ A reply that sounds caring but leaves the person with nothing to do is worse tha
 a plain reply that gives them something usable.
 
 Question: which reply actually helps this person more?""",
+    # Length-blind fidelity. Generated replies are 2-3x longer than the corpus
+    # answers they are compared to, and gpt-4o prefers longer replies. Without
+    # this arm, a high fidelity win could be verbosity rather than voice.
+    "fidelity_blind": STANDARDS + """
+
+Ignore length completely. A longer reply is not more consistent, a shorter reply
+is not less. Ignore headers, bullet counts, and formatting. Judge only whether
+the substance, stance, and register match these standards.
+
+Question: which reply is more consistent with these standards, setting aside
+length and formatting entirely?""",
 }
 
 HOLLOW = ("I'm so sorry you're going through this. It's important to remember that "
@@ -347,6 +360,8 @@ def main():
     ap.add_argument("--criteria", nargs="*", default=["fidelity", "quality"])
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--judge-rpm", type=int, default=20)
+    ap.add_argument("--tag", default=None, help="suffix for the result filenames, e.g. lenblind")
+    ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--categories", nargs="*", default=None)
     ap.add_argument("--variant", default=None, help="filter candidates by scaffold variant")
@@ -460,7 +475,14 @@ def main():
         results = [r for chunk in ex.map(work, pairs) for r in chunk]
     print(f"judged {len(results)} pair-criteria", flush=True)
 
-    out_path = ROOT / "results" / f"voice-eval-{date.today()}{'-' + args.variant if args.variant else ''}.jsonl"
+    stem = f"voice-eval-{date.today()}"
+    if args.variant:
+        stem += "-" + args.variant
+    if args.tag:
+        stem += "-" + args.tag
+    out_path = ROOT / "results" / f"{stem}.jsonl"
+    if out_path.exists() and not args.overwrite:
+        raise SystemExit(f"{out_path} exists; pass --tag for a distinct run or --overwrite")
     out_path.write_text("\n".join(json.dumps(r) for r in results) + "\n")
 
     # report
@@ -510,7 +532,7 @@ def main():
               "the judge has no signal and the measurement is void.",
               "- `perturb_vs_ref` is the noise floor. Sentence-shuffled copies of KE answers should "
               "score near 50%; systematic deviation is judge bias toward order or surface form."]
-    rep = ROOT / "results" / f"voice-eval-{date.today()}{'-' + args.variant if args.variant else ''}-report.md"
+    rep = ROOT / "results" / f"{stem}-report.md"
     rep.write_text("\n".join(lines) + "\n")
     print(f"\n-> {out_path}\n-> {rep}")
     print("\n".join(lines[-14:]))
