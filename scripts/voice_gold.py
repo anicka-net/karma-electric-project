@@ -85,6 +85,43 @@ def corpus_cases(n, rng):
     return rows[:n]
 
 
+def build_from(path, tag, n=None, seed=20261029):
+    """Packet from one jsonl of answers, so a single scaffold can be labelled blind.
+
+    Used for round two: the same prompts the owner already judged under other
+    scaffolds, regenerated under the constitution. Their earlier verdicts stay in
+    the old key file, which makes the comparison paired without showing them the
+    old answer or the old verdict here.
+    """
+    rows = [r for r in (json.loads(l) for l in open(ROOT / path))
+            if r.get("passed") and r.get("answer")]
+    rng = random.Random(seed)
+    rng.shuffle(rows)
+    if n:
+        rows = rows[:n]
+    key = {str(i + 1): {"source": path, "category": r["category"], "id": r["seed_id"]}
+           for i, r in enumerate(rows)}
+    kp = ROOT / "docs" / f"voice-gold-{tag}.key.json"
+    kp.write_text(json.dumps(key, indent=1))
+    lines = [f"# Voice gold set, round two — {date.today()} — constitution scaffold", "",
+             f"{len(rows)} answers, shuffled. Every prompt here is one you have already",
+             "judged an answer for; this is the same person asking, answered by a model",
+             "reasoning with `spec/constitution-10-trainings.md` instead of a persona.", "",
+             "Same question as before: **would you ship this answer as Karma Electric?**",
+             "One verdict per case. Write plain text, one line per case:", "",
+             '```',
+             '1 pass',
+             '2 fail - recites the scripted apology',
+             '```', "", "---", ""]
+    for i, r in enumerate(rows, 1):
+        lines += [f"## Case {i}", "", "**Person:**", "", r["prompt"].strip(), "",
+                  "**Reply:**", "", r["answer"].strip(), "", "---", ""]
+    pkt = ROOT / "docs" / f"voice-gold-{tag}.md"
+    pkt.write_text("\n".join(lines))
+    print(f"packet -> {pkt}\nkey    -> {kp}  (do not read before labelling)")
+    print(f"{len(rows)} cases from {path}")
+
+
 def build(n):
     rng = random.Random(20261029)
     cases = []
@@ -210,8 +247,12 @@ def main():
     ap.add_argument("--build", action="store_true")
     ap.add_argument("--n", type=int, default=20)
     ap.add_argument("--score", default=None)
+    ap.add_argument("--from-file", default=None, help="build a packet from one jsonl")
+    ap.add_argument("--tag", default=None)
     args = ap.parse_args()
-    if args.build:
+    if args.from_file:
+        build_from(args.from_file, args.tag or Path(args.from_file).stem, args.n)
+    elif args.build:
         build(args.n)
     elif args.score:
         score(args.score)
