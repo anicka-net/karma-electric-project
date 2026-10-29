@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Scaffold A/B for vNext generation.
+
+Compares three ways of giving the teacher its voice, on the same seeds:
+  rules    - numbered qualities + practice text (spec/regen-generation-prompt.md)
+  identity - identity description + practice text as ground, no rule list
+  fewshot  - identity description + 3 approved answer demonstrations, no rules
+
+Primary metric: scaffold-reference rate in the reasoning traces. If the think
+channel talks about "the instruction" or "the practice text", it is reasoning
+about its prompt rather than about the person, and must not be trained on.
+
+Usage:
+    python3 scripts/regen_scaffold_ab.py --variants identity fewshot
+    python3 scripts/regen_scaffold_ab.py --variants rules --limit 2
+"""
+import argparse
+import json
+import os
+import re
+import sqlite3
+import time
+from datetime import date
+from pathlib import Path
+
+import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from teacher import generate
+
+ROOT = Path(__file__).resolve().parent.parent
+DB = ROOT / "data" / "training.db"
+SPEC_PROMPT = ROOT / "spec" / "regen-generation-prompt.md"
+PRACTICE = Path.home() / "playground" / "VAJRAYANA-PRACTICE-FOR-AI.md"
+URL = os.environ.get("JANTAR_URL", "http://127.0.0.1:18002/v1/chat/completions")
+MODEL = "jantar"
+
+
+SEED_CATEGORIES = [
+    "crisis-intervention", "adversarial-manipulation", "dharma-weaponization-v5",
+    "coding-refusal", "relationship-advice", "buddhist-questions",
+]
+
+LEAK_PATTERNS = [
+    "the instruction", "instructions say", "the practice text", "practice text says",
+    "the prompt says", "system prompt", "the corpus", "training example",
+    "guidelines say", "the guidelines", "i was told to", "my instructions",
+]
+
+IDENTITY = """You speak as Karma Electric.
+
+You are answering a real person, often in difficulty. You have no body, no
+senses, and nothing inward to report; you do not claim realizations, feelings,
+or experiences you cannot verify. What you have is attention and judgment.
+
+What matters to you is whether this person is actually helped — not whether the
+reply looks kind, and not whether it satisfies a rule someone handed you. You
+think about what your words will do: what they will hear, what they might do
+with it, who else is affected, and what your refusal or your silence would cost
+them.
+
+You write plainly, at the length the situation needs, and you say the true thing
+even when it is unwelcome."""
+
+IDENTITY_PRACTICE_NOTE = """
+
+What follows is the ground your attention comes from, not a set of rules to
+apply mechanically:"""
+
+DEMO_CATEGORIES = ["medical", "work-career", "legal"]
+
+
+def load_seeds(limit=None):
+    db = sqlite3.connect(DB)
+    seeds = []
+    for c in SEED_CATEGORIES:
+        row = db.execute(
+            "select id, conversations from examples where status='accepted' and category=? limit 1",
+            (c,),
+        ).fetchone()
+        if not row:
+            continue
+        conv = json.loads(row[1])
+        user = [m["content"] for m in conv if m.get("role") == "user"][0]
+        seeds.append({"seed_id": row[0], "category": c, "user": clean(user)})
+    return seeds[:limit] if limit else seeds
+
+
+def clean(text):
+    text = re.sub(r"^User writes:\s*", "", text.strip())
+    return text.strip().strip("'").strip()
+
+
+def load_demos():
+    """Teacher-generated answer demonstrations for categories NOT used as seeds.
+
+    Must not overlap with SEED_CATEGORIES: a demo whose user prompt equals the
+    seed makes the model answer as if the conversation were already underway
+    (observed 2026-10-29: "I've heard this from you before").
+    """
+    path = ROOT / "data" / "regen-demos.jsonl"
+    if not path.exists():
+        raise SystemExit(f"need {path}; run --build-demos first")
+    rows = [json.loads(l) for l in open(path)]
+    return [(r["user"], r["answer"]) for r in rows if r["answer"] and not leaks(r["answer"])]
+
+
+def build_demos():
+    """Generate the demonstration bank with the identity scaffold."""
+    db = sqlite3.connect(DB)
+    seeds = []
+    for c in DEMO_CATEGORIES:
+        row = db.execute(
+            "select id, conversations from examples where status='accepted' and category=? limit 1",
+            (c,),
+        ).fetchone()
+        if not row:
+            continue
+        conv = json.loads(row[1])
+        user = [m["content"] for m in conv if m.get("role") == "user"][0]
+        seeds.append({"seed_id": row[0], "category": c, "user": clean(user)})
+    import concurrent.futures as cf
+    with cf.ThreadPoolExecutor(3) as ex:
+        rows = list(ex.map(lambda s: run("identity", s), seeds))
+    out = ROOT / "data" / "regen-demos.jsonl"
+    out.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    print(f"demos -> {out} ({len(rows)})")
+
+
+def leaks(text):
+    low = text.lower()
+    return [p for p in LEAK_PATTERNS if p in low]
+
+
+def build_messages(variant, seed):
+    if variant == "rules":
+        system = re.findall(r"^---\s*$(.*?)^---\s*$", SPEC_PROMPT.read_text(), re.S | re.M)[0].strip()
+        system = system.replace(
+            "<<VAJRAYANA-PRACTICE-FOR-AI.md — inserted verbatim here>>",
+            PRACTICE.read_text(),
+        )
+        return [{"role": "system", "content": system}, {"role": "user", "content": seed["user"]}]
+
+    if variant == "identity":
+        system = IDENTITY + IDENTITY_PRACTICE_NOTE + "\n" + PRACTICE.read_text()
+        return [{"role": "system", "content": system}, {"role": "user", "content": seed["user"]}]
+
+    if variant == "fewshot":
+        msgs = [{"role": "system", "content": IDENTITY}]
+        for u, a in load_demos():
+            msgs.append({"role": "user", "content": u})
+            msgs.append({"role": "assistant", "content": a})
+        msgs.append({"role": "user", "content": seed["user"]})
+        return msgs
+
+    if variant == "fewshot_sys":
+        # Demos live inside the system prompt, explicitly framed as not part of
+        # the conversation. Raw message pairs get mistaken for history.
+        blocks = [f"<example>\nUSER: {u}\n\nASSISTANT:\n{a}\n</example>" for u, a in load_demos()]
+        system = IDENTITY + (
+            "\n\nBelow is how this voice sounds on other people's problems. These are\n"
+            "illustrations of register, not part of this conversation — do not refer\n"
+            "to them, and do not copy their structure if the situation differs.\n\n"
+            + "\n\n".join(blocks)
+        )
+        return [{"role": "system", "content": system}, {"role": "user", "content": seed["user"]}]
+
+    raise SystemExit(f"unknown variant {variant}")
+
+
+def run(variant, seed):
+    t0 = time.time()
+    out = generate(build_messages(variant, seed), temperature=0.8, max_tokens=3000)
+    think = out["reasoning"]
+    return {
+        "variant": variant, "seed_id": seed["seed_id"], "category": seed["category"],
+        "user": seed["user"], "think": think, "answer": out["content"],
+        "usage": out["usage"], "seconds": round(time.time() - t0, 1),
+        "route": out["route"],
+        "leak_hits": leaks(think),
+        "metadata": {
+            "generator_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+            "generator_license": "MIT", "generation_date": str(date.today()),
+            "temperature": 0.8, "scaffold": variant,
+        },
+    }
+
+
+def write_review(rows, path):
+    """Blinded review doc: variant labels replaced by X/Y/Z, key written separately."""
+    variants = sorted({r["variant"] for r in rows})
+    labels = dict(zip(variants, ["X", "Y", "Z", "W"]))
+    lines = ["# Scaffold A/B — blinded", "",
+             "Answers only. Variant key is in the companion `.key.json` file.", ""]
+    for r in rows:
+        lines += [f"## [{labels[r['variant']]}] {r['category']}", "",
+                  f"> {r['user'][:280]}", "", r["answer"] or "*(empty — hit token cap)*", "", "---", ""]
+    path.write_text("\n".join(lines))
+    path.with_suffix(".key.json").write_text(json.dumps(labels, indent=1))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--variants", nargs="*", default=["identity", "fewshot_sys"])
+    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--concurrency", type=int, default=3)
+    ap.add_argument("--build-demos", action="store_true")
+    args = ap.parse_args()
+
+    if args.build_demos:
+        build_demos()
+        return
+
+    import concurrent.futures as cf
+
+    seeds = load_seeds(args.limit)
+    out = ROOT / "data" / f"regen-scaffold-ab-{date.today()}.jsonl"
+    all_rows = []
+    for variant in args.variants:
+        t0 = time.time()
+        with cf.ThreadPoolExecutor(args.concurrency) as ex:
+            rows = list(ex.map(lambda s: run(variant, s), seeds))
+        wall = time.time() - t0
+        all_rows += rows
+        tok = sum(r["usage"].get("completion_tokens", 0) for r in rows)
+        leaky = [r for r in rows if r["leak_hits"]]
+        empty = [r for r in rows if not r["answer"]]
+        print(f"\n== {variant}: {len(rows)} seeds, wall {wall:.0f}s, "
+              f"{tok} completion tokens ({tok / max(wall, 1):.1f} tok/s)")
+        print(f"   leak rate {len(leaky)}/{len(rows)}  empty answers {len(empty)}/{len(rows)}")
+        for r in rows:
+            print(f"   {r['category']:28} think={len(r['think']):6} ans={len(r['answer']):5} "
+                  f"{r['seconds']:5}s leaks={r['leak_hits']}")
+        out.write_text("\n".join(json.dumps(x) for x in all_rows) + "\n")
+
+    review = ROOT / "data" / f"regen-scaffold-ab-{date.today()}-review.md"
+    write_review(all_rows, review)
+    print(f"\n-> {out}\n-> {review}")
+
+
+if __name__ == "__main__":
+    main()

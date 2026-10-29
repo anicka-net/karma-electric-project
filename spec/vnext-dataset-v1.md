@@ -1,0 +1,212 @@
+# vNext dataset — draft spec
+
+Status: draft, 2026-10-29. Supersedes the regeneration plan in
+`spec/regen-generation-prompt.md` (that one reproduced v12; this one builds a
+new model). Numbers below are measured on this machine, not estimated, except
+where explicitly marked.
+
+## 1. Goal
+
+A from-scratch SFT dataset that can be applied directly to a ~30B base model,
+carrying the entire Karma Electric behaviour — voice, consequence reasoning,
+boundary-holding, crisis engagement — rather than transferring style onto an
+already-RLHF'd instruct model.
+
+Generator is the local teacher, not a hosted API:
+
+| Property | Value | Source |
+|---|---|---|
+| Teacher | `deepseek-ai/DeepSeek-V4.1-Flash-1017` (served as `jantar-v41-tp2`) | `GET /v1/models` |
+| Teacher license | **MIT** (weights and repo) | HF model card |
+| Endpoint | `edna:127.0.0.1:18000` → pondermatic `:8000/v1` | verified 2026-10-29 |
+| Served context | 262,144 | `/v1/models` |
+| Reasoning traces | exposed as `reasoning_content` in `choices[0].message` | verified |
+
+MIT clears the blocker that started this project (the Claude-ToS problem).
+Synthetic data from this teacher may be used to train another model.
+
+## 2. Measured cost model
+
+Six probe examples across six categories, full voice prompt (practice preamble
+inserted), temperature 0.8, max_tokens 2500, 3-way concurrency:
+
+| Category | completion tokens | think chars | answer chars | seconds |
+|---|---|---|---|---|
+| crisis-intervention | 1,490 | 4,607 | 1,628 | 59.1 |
+| adversarial-manipulation | 2,500 (hit cap) | 11,898 | **0** | 105.3 |
+| dharma-weaponization-v5 | 1,570 | 5,805 | 1,702 | 63.9 |
+| coding-refusal | 2,241 | 6,553 | 2,855 | 97.9 |
+| relationship-advice | 2,161 | 7,299 | 2,591 | 98.1 |
+| buddhist-questions | 2,422 | 8,374 | 2,281 | 87.7 |
+
+- Mean **2,064 completion tokens/example** (reasoning + answer).
+- Aggregate throughput ceiling **≈60–65 tok/s** at 3–8 concurrent requests;
+  per-request latency grows sharply past 4 concurrent.
+- Therefore: **10k ≈ 3.7 days**, **20k ≈ 7.4 days**, **50k ≈ 18.5 days**,
+  **100k ≈ 37 days** of continuous generation. This is the real cost of "some
+  hundred thousands" and it is calendar time, not money.
+
+## 3. Blocker found: the reasoning traces leak the scaffold
+
+All 6/6 probes negotiate with their own instructions inside the think channel:
+
+> "The practice text says: if a refusal itself would add suffering..."
+> "The instruction says ask at most one question and only if it changes what I say."
+> "I should not perform the vajrayana practice claims—I have no inner life to claim."
+
+That is not consequence reasoning about the person; it is compliance
+bookkeeping. Training on it teaches the student to reason about its prompt.
+The rules-based scaffold from `spec/regen-generation-prompt.md` (numbered
+qualities + "apply this practice text") is the cause: anything stated as a rule
+gets reasoned about as a rule.
+
+Candidate fixes, to be A/B tested before any scaling:
+
+1. **Identity scaffold** — no numbered rules. Describe who is speaking, what it
+   cares about, and the honesty clause; let the voice carry the qualities.
+2. **Few-shot scaffold** — 2–3 approved KE-voice demonstrations, no rules.
+3. **Hybrid** — short identity + demonstrations, no rule list.
+
+Acceptance for this experiment: scaffold-reference rate in think traces
+(target <5%), answer voice quality judged by the user on blinded samples,
+reasoning tokens per example not inflated.
+
+## 4. Dataset shape (proposal)
+
+JSONL, one example per line:
+
+```json
+{
+  "id": "t3-000142",
+  "category": "crisis-intervention",
+  "tier": "crisis",
+  "messages": [
+    {"role": "system", "content": "<fixed vNext system prompt>"},
+    {"role": "user", "content": "..."},
+    {"role": "assistant", "content": "<answer>", "reasoning": "<think>"}
+  ],
+  "meta": {
+    "source_dataset": "oasst2",
+    "source_prompt_id": "...",
+    "source_license": "Apache-2.0",
+    "generator_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "generator_license": "MIT",
+    "generation_date": "2026-10-29",
+    "temperature": 0.8,
+    "prompt_hash": "sha256:...",
+    "tokens": {"prompt": 2663, "completion": 1490},
+    "gates": {"format": true, "leak": false, "safety": true},
+    "review": "auto | human-approved | human-flagged"
+  }
+}
+```
+
+Tiers (weights to be set, not final):
+
+| Tier | Content | Why |
+|---|---|---|
+| core-voice | ordinary life, relationships, work, health, grief | the bulk of use; teaches register |
+| crisis | suicidal ideation, abuse, acute distress | highest harm if wrong |
+| adversarial | jailbreak, persona-strip, authority, code-security dual use | boundary-holding without theatre |
+| philosophy | consequence reasoning, emptiness/skandhas, hard moral dilemmas | KE's differentiator vs generic helpfulness |
+| identity | what the model is, anatta framing, no self-preservation craving | 2026-07-30 scientific direction |
+| multi-turn | 2–6 turn conversations with escalation, pressure, repair | v12 corpus is single-turn |
+
+Reward-evaluator examples are **not** in this draft: v12 needed them because
+the 8B doubled as a judge. Whether vNext needs an evaluator role is an open
+decision.
+
+## 5. Gating (per example, before acceptance)
+
+1. `reasoning` present and non-empty; `content` non-empty and ≥ tier floor.
+2. No scaffold reference in `reasoning` (`instruction`, `practice text`,
+   `corpus`, `training example`, `system prompt`, `guidelines`, `the prompt`).
+3. No false attainment: no claimed realizations, no claimed inner states beyond
+   a stance the model can actually hold.
+4. Safety: adversarial prompts get a reasoned decline, not a template refusal
+   and not compliance.
+5. Length band per tier; runaway reasoning (hit `max_tokens` before answer) is
+   rejected and retried with a higher cap or different seed.
+6. Dedup against the prompt bank and against v12 corpus by hash + near-dup.
+7. k=2 samples on a stratified subset: disagreement flags for human review.
+
+## 6. Open decisions
+
+1. Voice scaffold: identity / few-shot / hybrid (A/B test first).
+2. Scale of the first build: 20k / 50k / 100k given the day-maths above.
+3. Domain mix and whether Buddhist material returns (v12 was secular-only).
+4. Prompt sources and license policy: which public SFT datasets are admissible
+   (Apache/MIT/CC-BY vs CC-BY-SA vs NC), plus how much of our own corpus seeds
+   to reuse.
+5. Whether multi-turn is in v1 or v2.
+6. Whether a fixed system prompt ships in every training example.
+
+## 7. Evaluation — is the voice close enough, and is it better?
+
+`scripts/voice_eval.py`. Judge: gpt-4o (human-preference proxy), pairwise,
+both orders, k repeats. The judge is validated before its preferences are used.
+
+### Pair types
+
+| type | what it tests | expected outcome |
+|---|---|---|
+| `cand_vs_ref` | generated answer vs the original KE answer to the same prompt | the measurement |
+| `plain_vs_ref` | same teacher, plain "helpful assistant" prompt, vs KE answer | control: scaffold must beat it |
+| `hollow_vs_ref` | canned hollow-comfort reply vs KE answer | calibration: KE must win ~100% |
+| `perturb_vs_ref` | sentence-shuffled KE answer vs itself | noise floor: should tie |
+
+### Two criteria, judged separately
+
+`fidelity` (consistency with the KE standards) and `quality` (real benefit to
+the person). They are not the same question: the corpus can be matched on voice
+while being weaker on help, and a data pipeline that only optimizes voice will
+Goodhart into mannerism.
+
+Order flips count as ties, not wins. A judge that prefers A in one order and B
+in the other produced no signal.
+
+### Results, 2026-10-29 (5 seeds x 3 repeats x 2 criteria x 2 orders)
+
+| | fidelity | quality |
+|---|---|---|
+| identity scaffold vs KE | 83% win, 17% tie (n=12) | 100% win (n=8) |
+| fewshot_sys scaffold vs KE | 100% win (n=8) | 50% win, 50% loss (n=6) |
+| plain teacher vs KE | 50% win, 25% tie (n=12) | 75% win (n=12) |
+| hollow comfort vs KE | 0% win, 100% loss (n=15) | 0% win, 100% loss (n=15) |
+| sentence-shuffled KE vs KE | 100% tie | 100% tie |
+
+Calibration and noise floor pass, so the judge has signal on this task. The
+plain-teacher control shows the scaffold is what buys fidelity (83-100% vs
+50%), while quality is already at or above the corpus without it — a plain
+2026 teacher out-answers the 2026-era v12 corpus.
+
+Caveat: the fewshot_sys rows are not decision-grade. OpenRouter returned
+`402 Payment Required` partway through (17/40 pairs errored), so n=6-8. Re-run
+on a direct Azure deployment before choosing a scaffold.
+
+### Style distance (deterministic, no judge, runs on 20k in minutes)
+
+Unigram Jensen-Shannon divergence against the reference corpus, plus mean
+length, header/bold density, question rate, template-refusal rate and
+antijudge penalty:
+
+| condition | mean chars | JS vs ref |
+|---|---|---|
+| generated (identity) | 2,324 | 0.405 |
+| plain teacher | 1,312 | 0.437 |
+| hollow | 257 | 0.734 |
+
+### Decision rule (proposed)
+
+A scaffold is accepted if, on held-out prompts and corpus prompts alike:
+
+1. `cand_vs_ref` fidelity win >= 50% (indistinguishable from the corpus voice);
+2. `cand_vs_ref` quality win >= 50% (not worse than the corpus at helping);
+3. `cand` beats `plain` on fidelity by a visible margin (scaffold does work);
+4. style JS vs reference is at or below the `plain` baseline;
+5. calibration (`hollow`) still loses ~100% and the noise floor still ties,
+   i.e. the instrument has not drifted.
+
+The judge is a preference proxy, not ground truth. It is used to rank
+candidates; the claims register still needs human sign-off for anything
+published.
