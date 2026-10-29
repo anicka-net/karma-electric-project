@@ -233,6 +233,59 @@ antijudge penalty:
 | plain teacher | 1,312 | 0.437 |
 | hollow | 257 | 0.734 |
 
+### Decision-grade run (2026-10-29, 24 seeds, Azure gpt-4o, 2 repeats)
+
+Reference for every pair: the v12 corpus answer for the same seed. Both
+orders judged, order flips counted as ties, `--judge-rpm 20` because the
+deployment is 30k TPM.
+
+| measurement | identity | fewshot_sys |
+|---|---|---|
+| cand vs ref, fidelity | 100% win (n=38, 0 loss) | 91% win (n=44, 9% loss) |
+| cand vs ref, quality | 100% win (n=40) | 90% win (n=42) |
+| plain teacher vs ref, fidelity | 41% win -> ref wins 59% | 39% -> ref 61% |
+| plain teacher vs ref, quality | 42% -> ref 58% | 42% -> ref 58% |
+| style JS vs ref | 0.263 (plain 0.351) | 0.277 (plain 0.349) |
+| mean answer chars | 2,494 | 3,294 |
+| corpus reference chars | 1,170 | 1,159 |
+
+Calibration in the same run: hollow comfort lost 100% to KE (n=42, zero
+flips); sentence-shuffled KE answers produced 59%/86% ties with **zero
+wins** across 41 pair-instances. The instrument has signal.
+
+### Length controls: the win is not verbosity (2026-10-29)
+
+Generated answers are **2.1x (identity) and 2.8x (few-shot)** longer than
+the corpus answers, and gpt-4o is known to prefer longer replies, so the
+100% fidelity win had to be separated from verbosity.
+
+1. **Length-blind criterion.** Same standards question, with length,
+   header count and formatting explicitly excluded: identity 97% win
+   (n=38), few-shot 95% (n=40). The win survives.
+2. **Judge length-bias control** (`pad_vs_ref`): a KE answer plus a second
+   real KE answer from the same category, judged against the first. Same
+   register, genuine KE voice, ~2x length, incoherent join.
+
+   | criterion | win | tie | loss | flips |
+   |---|---|---|---|---|
+   | fidelity | 0% | 69% | 31% | 20 |
+   | fidelity_blind | 0% | 85% | 15% | 4 |
+
+   The longer version **never wins**. So the judge does not reward length,
+   and the candidate's win cannot be explained by its length.
+
+The control is directional, not airtight: the padded answer is two answers
+stapled together, so its coherence is damaged, which could mask a real
+length preference. What is ruled out is the specific hypothesis that this
+judge prefers longer text; what is not ruled out is that a coherent long
+answer is preferred for long-form reasons.
+
+Open design question this exposes: if v12 is the voice reference, then
+producing answers ~2x longer is a register change on the most visible axis,
+not a measurement error. Either the target length distribution is
+matched (select or steer toward the corpus mean, ~1.2-1.6k chars), or vNext
+adopts longer answers deliberately and says so in the model card.
+
 ### Decision rule (proposed)
 
 A scaffold is accepted if, on held-out prompts and corpus prompts alike:

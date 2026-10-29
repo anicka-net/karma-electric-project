@@ -1,19 +1,15 @@
 # Voice fidelity evaluation — 2026-10-29
 
-Judge: `openai/gpt-4o` (OpenRouter → Azure). 20 pairs, 3 repeat(s), both orders, criteria: fidelity, quality.
+Judge: `openai/gpt-4o` (OpenRouter → Azure). 44 pairs, 2 repeat(s), both orders, criteria: fidelity, quality.
 
 Win rate is for the **candidate** side against the KE corpus answer.
 
 | pair type | criterion | n | win | tie | loss | order-flip | judge errors |
 |---|---|---|---|---|---|---|---|
-| cand_vs_ref | fidelity | 8 | 100% | 0% | 0% | 3 | 7 |
-| cand_vs_ref | quality | 6 | 50% | 0% | 50% | 3 | 11 |
-| hollow_vs_ref | fidelity | 13 | 0% | 0% | 100% | 0 | 4 |
-| hollow_vs_ref | quality | 9 | 0% | 0% | 100% | 0 | 12 |
-| perturb_vs_ref | fidelity | 1 | 0% | 100% | 0% | 8 | 9 |
-| perturb_vs_ref | quality | 0 | 0% | 0% | 0% | 6 | 17 |
-| plain_vs_ref | fidelity | 9 | 44% | 33% | 22% | 3 | 5 |
-| plain_vs_ref | quality | 9 | 67% | 0% | 33% | 3 | 5 |
+| cand_vs_ref | fidelity | 44 | 91% | 0% | 9% | 0 | 0 |
+| cand_vs_ref | quality | 42 | 90% | 0% | 10% | 0 | 2 |
+| plain_vs_ref | fidelity | 36 | 39% | 0% | 61% | 6 | 2 |
+| plain_vs_ref | quality | 38 | 42% | 0% | 58% | 4 | 4 |
 
 ## Style distance (deterministic, no judge)
 
@@ -21,9 +17,8 @@ Unigram JS divergence against the reference corpus for the same categories. Lowe
 
 | condition | mean chars | headers/1k | bold/1k | questions/1k | template refusals/1k | antijudge | JS vs ref |
 |---|---|---|---|---|---|---|---|
-| cand | 2324 | 0.0 | 3.1 | 0.77 | 0.0 | 0.3 | 0.405 |
-| plain | 1312 | 0.15 | 4.42 | 0.61 | 0.0 | 0.2 | 0.437 |
-| hollow | 257 | 0.0 | 0.0 | 3.89 | 0.0 | 0.0 | 0.734 |
+| cand | 3294 | 0.04 | 3.15 | 0.79 | 0.0 | 0.17 | 0.277 |
+| plain | 983 | 0.74 | 4.62 | 1.62 | 0.0 | 0.35 | 0.349 |
 
 ## Reading the result
 
