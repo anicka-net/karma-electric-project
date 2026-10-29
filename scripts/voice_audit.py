@@ -294,8 +294,11 @@ def main():
     print(f"{len(rows)} examples from {args.source}" +
           (f" [{args.variant}]" if args.variant else ""))
 
+    # For --source file the "variant" is a path; use its stem so the result
+    # filename stays a filename instead of swallowing a path with slashes.
+    label = Path(args.variant).stem if args.source == "file" and args.variant else args.variant
     out = ROOT / "results" / (f"voice-audit-{date.today()}-{args.source}"
-                              + (f"-{args.variant}" if args.variant else "")
+                              + (f"-{label}" if label else "")
                               + (f"-{args.tag}" if args.tag else "") + ".jsonl")
     if out.exists():
         raise SystemExit(f"{out} exists; pass --tag")
