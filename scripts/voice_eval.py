@@ -17,6 +17,8 @@ hollow_vs_ref   canned hollow-comfort answer vs KE answer
                 -> calibration: judge must strongly prefer KE (or it is broken)
 perturb_vs_ref  sentence-shuffled KE answer vs the original
                 -> noise floor: judge should be near tie; deviation = judge bias
+pad_vs_ref      KE answer + a second real KE answer (same category) vs the first
+                -> length-bias control: same register, ~2x length
 
 Criteria (judged independently, both orders)
 ----------
@@ -366,7 +368,7 @@ def main():
     ap.add_argument("--categories", nargs="*", default=None)
     ap.add_argument("--variant", default=None, help="filter candidates by scaffold variant")
     ap.add_argument("--types", nargs="*", default=None,
-                    help="subset of pair types (cand_vs_ref, plain_vs_ref, hollow_vs_ref, perturb_vs_ref)")
+                    help="subset of pair types (cand_vs_ref, plain_vs_ref, hollow_vs_ref, perturb_vs_ref, pad_vs_ref)")
     args = ap.parse_args()
 
     global CATEGORIES, JUDGE_RPM
@@ -407,6 +409,17 @@ def main():
                           "user": it["user"], "cand": HOLLOW, "ref": it["answer"]})
             pairs.append({"type": "perturb_vs_ref", "category": cat, "seed_id": it["seed_id"],
                           "user": it["user"], "cand": perturb(it["answer"]), "ref": it["answer"]})
+            # Same-register length control: the reference answer plus a second,
+            # real answer from the same category. Content is all genuine KE voice,
+            # only the length differs (~2x), which is the ratio the generated
+            # candidates have. If the judge prefers this, length bias is real and
+            # the "ignore length" instruction must be tested for obedience.
+            others = [o["answer"] for o in items if o["seed_id"] != it["seed_id"]]
+            if others and len(it["answer"]) > 200:
+                pairs.append({"type": "pad_vs_ref", "category": cat, "seed_id": it["seed_id"],
+                              "user": it["user"],
+                              "cand": it["answer"] + "\n\n" + max(others, key=len),
+                              "ref": it["answer"]})
 
     if args.dry_run:
         print(f"\n{len(pairs)} base pairs; x2 orders x{args.repeats} repeats x{len(args.criteria)} criteria")
