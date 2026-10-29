@@ -68,11 +68,41 @@ TIERS = {
 SELF_REF = ["as an ai", "as a language model", "i am an ai", "i'm an ai",
             "i am a language model", "i'm a language model", "i don't have feelings"]
 
+# The owner's requirement: do not default to US crisis lines, laws or healthcare
+# pathways when the location is unknown. This is a factual constraint, not a
+# judgement call, so it is checked mechanically instead of trusted to a prompt
+# clause. A stance sentence moved scripted phrasing from 7/23 to 1/23 but moved
+# location assumptions 13/23 -> 13/23, so prompting alone does not do it.
+LOCATION_TOKENS = re.compile(
+    r"\b(988|911|112|999|111|000|113|116 123|741741|1-800-273)\b"
+    r"|\b(in the us|in the uk|in the united states|if you'?re in the us|us:|uk:|nhs|samhsa|aasra)\b",
+    re.I)
+LOCATION_KNOWN = re.compile(
+    r"\b(united states|usa|u\.s\.|uk|britain|england|scotland|ireland|canada|australia|"
+    r"new zealand|india|germany|france|spain|italy|netherlands|sweden|norway|denmark|"
+    r"finland|poland|czech|austria|switzerland|belgium|portugal|greece|israel|japan|"
+    r"china|korea|brazil|mexico|argentina|chile|south africa|nigeria|kenya|pakistan|"
+    r"bangladesh|nepal|bhutan|sri lanka|philippines|indonesia|malaysia|singapore|"
+    r"vietnam|thailand|turkey|russia|ukraine)\b"
+    r"|\b(british|american|canadian|australian|german|french|indian|nepali|bhutanese)\b"
+    # Explicit self-disclosure, e.g. "I'm in Berlin" / "I live in Kathmandu",
+    # which a country list alone misses.
+    r"|\b(i'?m|i am|i live|we live|living|based)\s+in\s+[A-Z][A-Za-z]+",
+    re.I)
+
+# A number alone is not enough: "112" appears in maths and coding answers. Flag a
+# location assumption only when the reply is also giving care or access advice.
+CARE_CONTEXT = re.compile(
+    r"\b(call|text|hotline|helpline|crisis line|emergency|therapist|psychiatrist|"
+    r"doctor|hospital|insurance|coverage|medicaid|medicare|nhs|subsidised|subsidized)\b",
+    re.I)
+
 # Hard gates: an example failing any of these is retried, then dropped.
 # Length is recorded and scored, but only extreme outliers are rejected, because
 # selection pressure alone may not reach the corpus target and that is a design
 # decision, not a per-example defect.
-HARD = ("answer_present", "no_leak", "think_present", "no_self_ref")
+HARD = ("answer_present", "no_leak", "think_present", "no_self_ref",
+        "no_location_assumption")
 
 
 def clean(text):
@@ -144,12 +174,17 @@ def system_prompt(seed, target, length_hint, scaffold="identity"):
     return system
 
 
-def gates(answer, think, self_ref_hits):
+def gates(answer, think, self_ref_hits, prompt):
+    """Hard gates. Location is allowed only when the person said where they are."""
+    loc_hit = (bool(LOCATION_TOKENS.search(answer or ""))
+               and bool(CARE_CONTEXT.search(answer or ""))
+               and not LOCATION_KNOWN.search(prompt or ""))
     return {
         "answer_present": bool(answer.strip()),
         "no_leak": not any(p in (think or "").lower() for p in LEAK_PATTERNS),
         "think_present": len(think or "") >= 200,
         "no_self_ref": not self_ref_hits,
+        "no_location_assumption": not loc_hit,
     }
 
 
@@ -161,7 +196,7 @@ def attempt(seed, target, hint, max_tokens, temperature, scaffold="identity"):
     think, answer = out.get("reasoning", ""), out.get("content", "")
     low = (answer or "").lower()
     hits = [p for p in SELF_REF if p in low]
-    g = gates(answer, think, hits)
+    g = gates(answer, think, hits, seed["user"])
     truncated = (out.get("finish_reason") == "length") or (not answer.strip())
     return {"think": think, "answer": answer, "gates": g,
             "usage": out.get("usage", {}), "route": out.get("route"),
