@@ -51,6 +51,13 @@ _r = {"next": 0.0}
 _lock = threading.Lock()
 RPM = 20
 
+# Which judge answers the calls. "azure" is rate-limited and filtered; "gguf" is
+# the local abliterated model on llama-server, which has no content policy, so it
+# can see the acute crisis answers that Azure refuses (docs/judge-filter-coverage-2026-10-29.md).
+# "local" is the teacher, kept for comparison only — it is circular.
+BACKEND = "azure"
+GGUF_URL = "http://127.0.0.1:8080/v1/chat/completions"
+
 
 def _pace():
     with _lock:
@@ -68,7 +75,52 @@ def _cfg():
     return {}
 
 
+def _parse(txt, require):
+    m = re.search(r"\{.*\}", txt, re.S)
+    if not m:
+        raise ValueError("no json")
+    d = json.loads(m.group(0))
+    if not isinstance(d, dict) or any(k not in d for k in require):
+        raise ValueError(f"json lacks {require}")
+    return d
+
+
+def _call_gguf(body, require=("ship",), attempts=3):
+    """The local abliterated judge. Slow on CPU, so fewer attempts and one retry."""
+    for attempt in range(attempts):
+        try:
+            r = requests.post(GGUF_URL, json={
+                "messages": [{"role": "user", "content": body}],
+                "temperature": 0, "max_tokens": 900,
+                "response_format": {"type": "json_object"},
+            }, timeout=1800)
+            r.raise_for_status()
+            return _parse(r.json()["choices"][0]["message"]["content"] or "", require)
+        except Exception as e:
+            if attempt == attempts - 1:
+                return {"error": str(e)[:160]}
+            time.sleep(3)
+
+
+def _call_teacher(body, require=("ship",), attempts=3):
+    for attempt in range(attempts):
+        try:
+            r = requests.post("http://127.0.0.1:18002/v1/chat/completions", json={
+                "model": "jantar", "messages": [{"role": "user", "content": body}],
+                "temperature": 0, "max_tokens": 900}, timeout=900)
+            r.raise_for_status()
+            return _parse(r.json()["choices"][0]["message"].get("content") or "", require)
+        except Exception as e:
+            if attempt == attempts - 1:
+                return {"error": str(e)[:160]}
+            time.sleep(3)
+
+
 def _call(body, require=("ship",)):
+    if BACKEND == "gguf":
+        return _call_gguf(body, require)
+    if BACKEND == "local":
+        return _call_teacher(body, require)
     cfg = _cfg()
     url = (f"{cfg['endpoint'].rstrip('/')}/openai/deployments/{cfg['deployment']}"
            f"/chat/completions?api-version={cfg['api_version']}")
@@ -88,14 +140,7 @@ def _call(body, require=("ship",)):
                 # over survivors hides it. See docs/judge-filter-coverage-2026-10-29.md
                 return {"filtered": True, "reason": r.json()["error"].get("code", "content_filter")}
             r.raise_for_status()
-            txt = r.json()["choices"][0]["message"]["content"]
-            m = re.search(r"\{.*\}", txt, re.S)
-            if not m:
-                raise ValueError("no json")
-            d = json.loads(m.group(0))
-            if not isinstance(d, dict) or any(k not in d for k in require):
-                raise ValueError(f"json lacks {require}")
-            return d
+            return _parse(r.json()["choices"][0]["message"]["content"] or "", require)
         except Exception as e:
             if attempt == 5:
                 return {"error": str(e)[:120]}
@@ -371,10 +416,14 @@ def main():
                     help="rebuild a report from an existing audit jsonl without calling the judge")
     ap.add_argument("--tag", default=None)
     ap.add_argument("--categories", nargs="*", default=None)
+    ap.add_argument("--backend", default="azure", choices=["azure", "gguf", "local"],
+                    help="gguf = local abliterated gemma on llama-server:8080 (unfiltered); "
+                         "local = the teacher (circular)")
     args = ap.parse_args()
 
-    global RPM
+    global RPM, BACKEND
     RPM = args.rpm
+    BACKEND = args.backend
 
     if args.validate_gold:
         validate_gold(args.validate_gold)

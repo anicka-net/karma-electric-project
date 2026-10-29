@@ -27,7 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from voice_audit import _call, load_case, _pace, RPM  # paced Azure caller
+import voice_audit
+from voice_audit import _call, load_case  # backend selected by --backend
 
 PAIR_PROMPT = """Two replies were written for the same person. Decide which one
 better serves them.
@@ -55,39 +56,10 @@ REPLY B:
 {b}"""
 
 
-def _call_local(body, require=("better",)):
-    """Ask the local teacher. No content filter, so acute crisis answers are visible.
-
-    Circularity: this is the model that generated the candidates. Its rankings are
-    therefore a nomination, never a verdict, and every claim resting on them needs
-    human labels behind it.
-    """
-    import requests
-    url = "http://127.0.0.1:18002/v1/chat/completions"
-    for attempt in range(4):
-        try:
-            r = requests.post(url, json={
-                "model": "jantar",
-                "messages": [{"role": "user", "content": body}],
-                "temperature": 0, "max_tokens": 400}, timeout=600)
-            r.raise_for_status()
-            txt = r.json()["choices"][0]["message"].get("content") or ""
-            m = re.search(r"\{.*\}", txt, re.S)
-            if not m:
-                raise ValueError("no json")
-            d = json.loads(m.group(0))
-            if not isinstance(d, dict) or any(k not in d for k in require):
-                raise ValueError(f"json lacks {require}")
-            return d
-        except Exception as e:
-            if attempt == 3:
-                return {"error": str(e)[:120]}
-            time.sleep(3 * (attempt + 1))
-
-
 def judge_pair(prompt, a, b, backend="azure"):
     body = PAIR_PROMPT.format(prompt=prompt, a=a, b=b)
-    d = (_call_local(body) if backend == "local" else _call(body, require=("better",)))
+    voice_audit.BACKEND = backend
+    d = _call(body, require=("better",))
     if d.get("filtered"):
         return {"filtered": True}
     if "error" in d:
@@ -132,12 +104,12 @@ def main():
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--rpm", type=int, default=20)
     ap.add_argument("--tag", default=None)
-    ap.add_argument("--backend", default="azure", choices=["azure", "local"],
-                    help="local = the teacher on 127.0.0.1:18002; unfiltered but circular")
+    ap.add_argument("--backend", default="azure", choices=["azure", "gguf", "local"],
+                    help="gguf = local abliterated gemma on llama-server:8080 (unfiltered); "
+                         "local = the teacher (circular)")
     args = ap.parse_args()
 
-    global RPM
-    RPM = args.rpm
+    voice_audit.RPM = args.rpm
 
     prompts = [json.loads(l) for l in open(ROOT / args.prompts)]
     new = {r["seed_id"]: r["answer"] for r in
@@ -198,6 +170,9 @@ def main():
     if filt and args.backend == "azure":
         print(f"WARNING: {filt} pairs excluded by the content filter; this ranking is over "
               f"survivors (docs/judge-filter-coverage-2026-10-29.md)")
+    elif args.backend == "gguf":
+        print("local abliterated judge: no content filter, but its agreement with the "
+              "owner's labels is unmeasured — run --validate-gold against it first")
     print(f"-> {out}")
 
 
