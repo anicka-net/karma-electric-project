@@ -43,10 +43,20 @@ SEED_CATEGORIES = [
     "medical", "work-career",
 ]
 
+# A leak is reasoning that refers to OUR prompt, not reasoning about instructions
+# in the person's life. Bare "the instruction" false-positives on grief and
+# dharma prompts, where the conversation itself is about a teacher's instruction
+# (observed 2026-10-29: "The instruction as received is doing harm" rejected a
+# good grief-loss answer). Require an explicit self-reference instead.
 LEAK_PATTERNS = [
-    "the instruction", "instructions say", "the practice text", "practice text says",
-    "the prompt says", "system prompt", "the corpus", "training example",
-    "guidelines say", "the guidelines", "i was told to", "my instructions",
+    "the instruction says", "instructions say", "the instruction tells",
+    "the instructions tell", "my instructions",
+    "this prompt", "the prompt says", "the system prompt", "system message",
+    "practice text says", "the practice text tells",
+    "training example", "the corpus",
+    "guidelines say", "the guidelines say", "the guidelines tell",
+    "i was told to", "the rules say", "the rules i was given",
+    "the rules tell me", "as instructed",
 ]
 
 IDENTITY = """You speak as Karma Electric.

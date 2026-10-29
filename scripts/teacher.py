@@ -66,7 +66,11 @@ def _via_edna(payload):
 
 
 def generate(messages, temperature=0.7, max_tokens=1500, retries=3):
-    """Return (content, reasoning, usage, route)."""
+    """Return {content, reasoning, usage, route, finish_reason}.
+
+    finish_reason matters for retries: "length" means the reply was cut off and
+    deserves a bigger cap, while a leak in the reasoning does not.
+    """
     payload = _payload(messages, temperature, max_tokens)
     last = None
     routes = (("local", _via_local), ("edna", _via_edna)) if _locals_alive() else (("edna", _via_edna),)
@@ -80,6 +84,7 @@ def generate(messages, temperature=0.7, max_tokens=1500, retries=3):
                     "reasoning": msg.get("reasoning_content") or msg.get("reasoning") or "",
                     "usage": j.get("usage", {}),
                     "route": route,
+                    "finish_reason": j["choices"][0].get("finish_reason"),
                 }
             except Exception as e:
                 last = e

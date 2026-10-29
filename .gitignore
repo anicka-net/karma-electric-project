@@ -43,6 +43,11 @@ data/*
 # In-progress v13 regeneration pipeline artifacts
 !data/regen-pilot.jsonl
 !data/bakeoff-probes.jsonl
+!data/length-targets.json
+!data/regen-demos.jsonl
+!data/regen-scaffold-ab-*.jsonl
+!data/regen-scaffold-ab-*-review.md
+!data/vnext-smoke-*.jsonl
 
 # System
 .DS_Store
