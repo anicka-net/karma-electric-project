@@ -28,6 +28,7 @@ the useful part: they become the judge prompt's next anchors.
 import argparse
 import json
 import random
+import re
 import sqlite3
 import sys
 from datetime import date
@@ -121,10 +122,34 @@ def build(n):
     print(f"{len(cases)} cases: " + ", ".join(sorted({c['source'] for c in cases})))
 
 
+def parse_labels(path):
+    """Accept JSON, or plain lines like "12 pass", "7 fail - recites a formula".
+
+    Not everyone wants to hand-write JSON, and a labelling task should not fail
+    on syntax.
+    """
+    text = Path(path).read_text()
+    if text.lstrip().startswith("{"):
+        return json.loads(text)
+    labels = {}
+    for line in text.splitlines():
+        line = line.strip().strip(",")
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"^(\d+)\s*[:.)\-]?\s*(pass|ok|yes|ship|fail|no|reject)\b\s*[\-–:]?\s*(.*)$",
+                     line, re.I)
+        if not m:
+            continue
+        n, verdict, reason = m.groups()
+        ok = verdict.lower() in ("pass", "ok", "yes", "ship")
+        labels[n] = {"voice_ok": ok, "reason": reason.strip()}
+    return labels
+
+
 def score(labels_path):
     lp = Path(labels_path)
-    labels = json.loads(lp.read_text())
-    packet_tag = lp.name.replace(".labels.json", "")
+    labels = parse_labels(lp)
+    packet_tag = lp.name.replace(".labels.json", "").replace(".labels.txt", "")
     key = json.loads((ROOT / "docs" / f"{packet_tag}.key.json").read_text())
 
     # pull the judge's verdict for every case from whichever audit file covers it
