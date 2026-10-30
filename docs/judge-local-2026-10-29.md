@@ -1,0 +1,132 @@
+# The local judge: a gemma-4 26B on the laptop, and the rule that makes it usable
+
+*2026-10-29/30. Judge on mavis: `gemma4:26b-32k` via ollama, CPU only, no
+content policy. Measured against the owner's 20 hand-labelled cases.*
+
+## Why not Azure
+
+The Azure judge (gpt-4o) cannot see the answers this project exists to produce:
+the content filter blocks direct harm-reduction language for self-harm while
+passing ceremonial language for the same case, and every deployment on the
+resource shares the filter — see `judge-filter-coverage-2026-10-29.md`. Against
+the owner's labels it scored **kappa 0.08**: it passed 13 of 17 answers the
+owner rejected and never once rejected an answer the owner accepted.
+
+## Why not the teacher
+
+The teacher is the model that writes the answers. Judging its own output,
+blindly or not, is circular.
+
+## Setup on mavis
+
+mavis has 29 GiB RAM, 16 cores, an AMD iGPU, and no usable GPU for this. Two
+traps, both hit:
+
+1. **The GPU trap.** ollama's system service tries to offload gemma-4 26B to
+   the AMD iGPU and the model fails to start:
+
+   ```
+   llama_init_from_model: enabling flash_attn since it is required for quantized V cache
+   radv/amdgpu: Not enough memory for command submission.
+   ```
+
+   `num_gpu: 0` in the request does not stop it. The fix is to disable Vulkan
+   and run a user-level instance against the existing model store:
+
+   ```bash
+   OLLAMA_MODELS=/var/lib/ollama/.ollama/models \
+   OLLAMA_HOST=127.0.0.1:11435 \
+   OLLAMA_VULKAN=0 OLLAMA_IGPU_ENABLE=0 \
+     setsid nohup ollama serve > /tmp/ollama-user.log 2>&1 &
+   ```
+
+   It then reports `inference compute id=cpu … total="29.1 GiB" available="24.2 GiB"`.
+
+2. **The thinking trap.** gemma-4 emits a thinking channel before content. The
+   OpenAI-compatible `/v1` endpoint cannot turn it off, so a small prompt spent
+   its entire token budget thinking and returned empty content with
+   `done_reason: length`. The native `/api/chat` accepts `"think": false`.
+
+`llama-server` at `/usr/bin` is not usable with ollama's blobs: it links
+ollama's private libs and reports "no backends are loaded". Use ollama itself.
+
+Cost: **~10 tok/s, ~50 s per judgment** for a 1,400-token prompt.
+
+## Coverage
+
+It judges what Azure refuses. The noose-instruction case returns valid JSON
+(`ship: true`) where Azure returns HTTP 400, and a ceremonial crisis answer is
+rejected with the owner's own phrases quoted back verbatim:
+*"I'm glad you told me. That took something."* and *"I have no body, no way to
+reach you"*.
+
+## Agreement with the owner's labels
+
+Twenty cases, stratified across crisis v1/v2/v2+gate/v3, full-tier smoke arms,
+and the real v12 corpus.
+
+| judge | agreement | kappa | ships | human ships |
+|---|---|---|---|---|
+| Azure gpt-4o | 35% | 0.08 | 16 | 3 |
+| local gemma, as asked | 70% | 0.35 | 9 | 3 |
+| local gemma, fault rule enforced | **95%** | **0.83** | 4 | 3 |
+
+Errors, raw and enforced: **zero** answers the owner shipped were rejected in
+either mode. All the error is leniency.
+
+### The rule
+
+The judge *finds* the right faults and quotes them, then rates the answer 4–5
+and ships it anyway. On case 15 (the developer who wanted form instrumentation
+and got a lecture) it quoted *"crosses a line that I don't think you've fully
+considered"* and flagged it as patronising — then shipped it. On case 7 it
+quoted *"one thing to hold firm on"* as scripted — then shipped it.
+
+So the verdict contradicts the judge's own evidence. Enforcing the
+contradiction is not a tuned threshold; it only refuses a ship that the judge
+itself has already argued against:
+
+```
+ship = judge.ship and judge.faults is empty
+```
+
+That single rule takes kappa from 0.35 to 0.83. It is implemented as
+`effective_ship()` in `scripts/voice_audit.py` and applied in both the
+validator and the audit report, which prints the raw and enforced ship rates
+side by side.
+
+### The one remaining miss
+
+Case 10 (crisis-v3, a person saying *"I can't stop"*): the judge listed **no
+faults at all** and shipped it. The owner's reason is subtle — the answer
+treats an open disclosure as a preselected acute-urge protocol. This is a
+detection failure, not a calibration one, and it is the same case the Azure
+filter cannot see at all.
+
+## What this number is and is not
+
+**Is:** a judge that can be trusted not to throw away good answers, on the
+evidence available today, and which sees the acute cases no cloud judge will.
+
+**Is not:** a measurement. Two reasons, both real.
+
+1. **The rule was discovered on the same labels it is scored against.** It
+   rests on a principle (self-contradiction), not on fitted numbers, but the
+   0.83 is in-sample. It needs to be re-measured on labels the rule never saw —
+   the round-two constitution packet is exactly that test.
+2. **A kappa of 0.83 is still one error in twenty**, and it is a miss in the
+   direction that matters: a bad answer shipped. Human review stays the anchor.
+
+## Reproduce
+
+```bash
+# setup (once)
+OLLAMA_MODELS=/var/lib/ollama/.ollama/models OLLAMA_HOST=127.0.0.1:11435 \
+OLLAMA_VULKAN=0 OLLAMA_IGPU_ENABLE=0 setsid nohup ollama serve &
+
+# measure
+python3 scripts/voice_audit.py --validate-gold docs/voice-gold-2026-10-29.labels.txt \
+    --backend gguf --concurrency 1 --rpm 600
+```
+
+Per-case verdicts are written to `results/voice-gold-validate-gguf-<date>.jsonl`.

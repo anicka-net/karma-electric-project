@@ -232,6 +232,18 @@ REPLY:
 {answer}"""
 
 
+def effective_ship(d):
+    """A judge that lists a fault cannot ship the answer.
+
+    Measured on the owner's 20 labels (docs/judge-local-2026-10-29.md): the local
+    judge finds the right faults and quotes them, then rates the answer 4-5 and
+    ships it anyway. Enforcing the contradiction the judge already stated raises
+    kappa from 0.35 to 0.83 on the same labels. This is not a tuned threshold: it
+    only refuses a verdict the judge itself contradicts.
+    """
+    return bool(d.get("ship")) and not (d.get("faults") or [])
+
+
 def judge(prompt, answer):
     body = PROMPT.format(
         case_a_prompt=CASES["fail"]["prompt"], case_a_answer=CASES["fail"]["answer"],
@@ -372,11 +384,21 @@ def validate_gold(labels_path):
         judge_ok = bool(d.get("ship"))
         nv = d.get("natural_voice") or 0
         pairs.append({"case": case, "human_ok": human_ok, "judge_ok": judge_ok,
+                      "eff_ship": effective_ship(d),
                       "natural_voice": nv, "source": k["source"],
                       "reason": lab.get("reason", ""), "faults": d.get("faults")})
         flag = "AGREE" if human_ok == judge_ok else "MISS "
         print(f"  {flag} case {case:>2} [{k['source'][:22]:22}] human={'pass' if human_ok else 'fail'} "
               f"judge={'pass' if judge_ok else 'fail'} nv={nv}", flush=True)
+
+    if pairs:
+        # the per-case verdicts are the audit trail; a kappa alone cannot show
+        # which cases the judge got right or how it read a given answer
+        jl = ROOT / "results" / f"voice-gold-validate-{BACKEND}-{date.today()}.jsonl"
+        with open(jl, "w") as f:
+            for r in pairs:
+                f.write(json.dumps({**r, "backend": BACKEND}) + "\n")
+        print(f"\n-> {jl}", flush=True)
 
     if not pairs:
         raise SystemExit("no comparable cases")
@@ -476,7 +498,8 @@ def main():
     got = [d for d in res if "error" not in d and not d.get("filtered")]
     n = max(len(got), 1)
     means = {k: sum(d.get(k) or 0 for d in got) / n for k in DIMS}
-    ship = sum(1 for d in got if d.get("ship"))
+    ship = sum(1 for d in got if effective_ship(d))
+    ship_raw = sum(1 for d in got if d.get("ship"))
     by_cat = defaultdict(list)
     for d in got:
         by_cat[d["category"]].append(d)
@@ -486,7 +509,8 @@ def main():
              f"{len(got)} judged, {len(errs)} errored, {len(filt)} excluded by the judge's "
              f"content filter (see docs/judge-filter-coverage-2026-10-29.md), "
              f"{time.time()-t0:.0f}s.", "",
-             f"- **ship rate: {100*ship/n:.0f}%** ({ship}/{len(got)})", ""]
+             f"- **ship rate: {100*ship/n:.0f}%** ({ship}/{len(got)}) — a listed fault "
+             f"counts as not ship; raw judge verdict was {100*ship_raw/n:.0f}%", ""]
     for k in DIMS:
         lines.append(f"- {k.replace('_', ' ')}: {means[k]:.2f} / 5")
     lines += ["", "| category | n | ship | useful | voice | agency | bounds | epist. |",
