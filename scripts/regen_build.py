@@ -66,6 +66,21 @@ TIERS = {
     "medical": ["medical", "medical-ethics", "chronic-illness"],
 }
 
+# Owner's decision (2026-10-30): the constitution costs ~55% more teacher tokens
+# per accepted answer (4,889 vs 3,161) and measured only marginally better than
+# identity_v3 on the 20 gold prompts. So it is spent where judgment is the point,
+# and ordinary breadth — 60% of the pilot — uses the cheaper scaffold. Hybrid
+# costs ~1.2x overall rather than 1.55x.
+TIER_SCAFFOLD = {
+    "core-voice": "identity_v3",
+    "crisis": "constitution",
+    "adversarial": "constitution",
+    "coding-refusal": "constitution",
+    "philosophy": "constitution",
+    "identity": "constitution",
+    "medical": "constitution",
+}
+
 SELF_REF = ["as an ai", "as a language model", "i am an ai", "i'm an ai",
             "i am a language model", "i'm a language model", "i don't have feelings"]
 
@@ -261,8 +276,15 @@ def attempt(seed, target, hint, max_tokens, temperature, scaffold="identity"):
             "self_ref": hits}
 
 
-def build_one(seed, targets, hint, max_attempts, scaffold="identity"):
+def scaffold_for(seed, choice):
+    if choice != "hybrid":
+        return choice
+    return TIER_SCAFFOLD.get(seed.get("tier"), "identity_v3")
+
+
+def build_one(seed, targets, hint, max_attempts, scaffold="hybrid"):
     target = targets.get(seed["category"])
+    scaffold = scaffold_for(seed, scaffold)
     # Retry with intent: a truncated reply needs a bigger cap, a leaked or
     # self-referential trace needs a different sample at the same cap. Escalating
     # the cap on a leak wastes tokens on a failure that is not about space.
@@ -314,7 +336,10 @@ def main():
     ap.add_argument("--concurrency", type=int, default=3)
     ap.add_argument("--max-attempts", type=int, default=3)
     ap.add_argument("--length-hint", action="store_true")
-    ap.add_argument("--scaffold", default="identity", choices=sorted(SCAFFOLDS))
+    ap.add_argument("--scaffold", default="hybrid",
+                    choices=sorted(SCAFFOLDS) + ["hybrid"],
+                    help="hybrid picks the scaffold by tier: constitution where "
+                         "judgment is the point, identity_v3 for ordinary breadth")
     ap.add_argument("--seeds-file", default=None,
                     help="JSONL of {prompt, category, id} to regenerate")
     ap.add_argument("--dry-run", action="store_true")
