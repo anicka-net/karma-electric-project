@@ -56,7 +56,8 @@ RPM = 20
 # can see the acute crisis answers that Azure refuses (docs/judge-filter-coverage-2026-10-29.md).
 # "local" is the teacher, kept for comparison only — it is circular.
 BACKEND = "azure"
-GGUF_URL = "http://127.0.0.1:8080/v1/chat/completions"
+GGUF_URL = "http://127.0.0.1:11435/api/chat"   # user-level ollama, CPU only, Vulkan off
+GGUF_MODEL = "gemma4:26b-32k"
 
 
 def _pace():
@@ -86,16 +87,21 @@ def _parse(txt, require):
 
 
 def _call_gguf(body, require=("ship",), attempts=3):
-    """The local abliterated judge. Slow on CPU, so fewer attempts and one retry."""
+    """The local judge: ollama, CPU only, no content policy, thinking channel off.
+
+    Uses ollama's native API because the OpenAI-compatible endpoint cannot turn
+    gemma-4's thinking channel off, and a thinking reply would spend the token
+    budget before any JSON. Roughly 50 s per judgment on this CPU.
+    """
     for attempt in range(attempts):
         try:
             r = requests.post(GGUF_URL, json={
+                "model": GGUF_MODEL, "stream": False, "think": False,
                 "messages": [{"role": "user", "content": body}],
-                "temperature": 0, "max_tokens": 900,
-                "response_format": {"type": "json_object"},
-            }, timeout=1800)
+                "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 900},
+            }, timeout=2400)
             r.raise_for_status()
-            return _parse(r.json()["choices"][0]["message"]["content"] or "", require)
+            return _parse(r.json()["message"]["content"] or "", require)
         except Exception as e:
             if attempt == attempts - 1:
                 return {"error": str(e)[:160]}
