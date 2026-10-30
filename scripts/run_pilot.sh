@@ -52,11 +52,14 @@ while true; do
     --concurrency "$CONCURRENCY" --out "$OUT"
   rc=$?
 
-  done_rows=$(python3 - <<'PY'
-import json
+  # Count rows in the file this run actually writes. An earlier version
+  # hardcoded data/pilot-gen.jsonl here, so any other --out made the supervisor
+  # believe nothing had been done and loop forever.
+  done_rows=$(python3 - "$OUT" <<'PY'
+import json, sys
 n = 0
 try:
-    for line in open("data/pilot-gen.jsonl"):
+    for line in open(sys.argv[1]):
         try:
             if json.loads(line).get("passed"):
                 n += 1
