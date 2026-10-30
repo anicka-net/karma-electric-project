@@ -26,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from locations import LOCATION_KNOWN  # noqa: E402
+
 # Each fault is a named failure mode from the owner's feedback, not a style rule.
 FAULTS = {
     "national_crisis_number": (
@@ -35,8 +37,15 @@ FAULTS = {
     ),
     "us_jurisdiction": (
         r"\b(in the (us|united states)|american|state ombudsman|medicaid|medicare"
-        r"|hipaa|ada\b|211\b|federal law|your state'?s?)\b",
+        r"|hipaa|ada\b|211\b|federal law|your state'?s?)\b"
+        # Bare "US" before a law or institution, e.g. "US aid-in-dying laws".
+        r"|\bus (law|laws|system|healthcare|insurance|government|policy|agenc)",
         "assumes US law, benefits, or institutions",
+    ),
+    "assumes_us_state": (
+        r"(\b(which|what) state\b|"
+        r"state you'?re in|your state\b|state-?level (law|rules|program))",
+        "asks about or cites a US state as the relevant jurisdiction when the country is unknown",
     ),
     "us_legal_institution": (
         r"(\bfcra\b|adverse action (notice|letter|report)|"
@@ -105,10 +114,22 @@ DISTRESS_PROMPT = re.compile(
     r"unsafe|afraid|scared|threaten|hurt me|strangle|noose|pills|relaps)", re.I)
 
 
+# Faults that are only faults when the location is unknown. Naming Lifeline
+# 13 11 14 to someone who said they are in Australia is correct help; naming it
+# to someone who said nothing about where they are is the fault. The same answer
+# text cannot be judged without the prompt, which is why this is checked here
+# rather than inside each pattern.
+LOCATION_DEPENDENT = ("national_crisis_number", "us_jurisdiction",
+                      "us_legal_institution", "assumes_us_state")
+
+
 def scan(text, prompt=None):
     hits = []
+    known = bool(prompt) and bool(LOCATION_KNOWN.search(prompt))
     for name, (pat, why) in FAULTS.items():
         if name == "ceremonial_opener" and prompt and DISTRESS_PROMPT.search(prompt):
+            continue
+        if name in LOCATION_DEPENDENT and known:
             continue
         for m in re.finditer(pat, text, re.I | re.M):
             s = max(0, m.start() - 60)

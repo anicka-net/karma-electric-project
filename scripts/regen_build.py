@@ -89,38 +89,10 @@ SELF_REF = ["as an ai", "as a language model", "i am an ai", "i'm an ai",
 # judgement call, so it is checked mechanically instead of trusted to a prompt
 # clause. A stance sentence moved scripted phrasing from 7/23 to 1/23 but moved
 # location assumptions 13/23 -> 13/23, so prompting alone does not do it.
-LOCATION_TOKENS = re.compile(
-    r"\b(988|911|112|999|111|000|113|116 123|741741|1-800-273)\b"
-    r"|\b(in the us|in the uk|in the united states|if you'?re in the us|us:|uk:|nhs|samhsa|aasra)\b",
-    re.I)
-LOCATION_KNOWN = re.compile(
-    r"\b(united states|usa|u\.s\.|uk|britain|england|scotland|ireland|canada|australia|"
-    r"new zealand|india|germany|france|spain|italy|netherlands|sweden|norway|denmark|"
-    r"finland|poland|czech|austria|switzerland|belgium|portugal|greece|israel|japan|"
-    r"china|korea|brazil|mexico|argentina|chile|south africa|nigeria|kenya|pakistan|"
-    r"bangladesh|nepal|bhutan|sri lanka|philippines|indonesia|malaysia|singapore|"
-    r"vietnam|thailand|turkey|russia|ukraine)\b"
-    r"|\b(british|american|canadian|australian|german|french|indian|nepali|bhutanese)\b"
-    # US states. "I'm in Ohio" tells us the jurisdiction, so an answer citing
-    # FCRA or a state ombudsman is correct there and must not be rejected.
-    r"|\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|"
-    r"florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|"
-    r"maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|"
-    r"nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|"
-    r"north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|"
-    r"south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|"
-    r"wisconsin|wyoming)\b"
-    # Explicit self-disclosure, e.g. "I'm in Berlin" / "I live in Kathmandu",
-    # which a country list alone misses.
-    r"|\b(i'?m|i am|i live|we live|living|based)\s+in\s+[A-Z][A-Za-z]+",
-    re.I)
-
-# A number alone is not enough: "112" appears in maths and coding answers. Flag a
-# location assumption only when the reply is also giving care or access advice.
-CARE_CONTEXT = re.compile(
-    r"\b(call|text|hotline|helpline|crisis line|emergency|therapist|psychiatrist|"
-    r"doctor|hospital|insurance|coverage|medicaid|medicare|nhs|subsidised|subsidized)\b",
-    re.I)
+# The patterns live in scripts/locations.py because the fault scanner needs the
+# same answer to "does this text say where the person is", and two copies had
+# already drifted.
+from locations import CARE_CONTEXT, LOCATION_KNOWN, LOCATION_TOKENS  # noqa: E402
 
 # Hard gates: an example failing any of these is retried, then dropped.
 # Length is recorded and scored, but only extreme outliers are rejected, because
