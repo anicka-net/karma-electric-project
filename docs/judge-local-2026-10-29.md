@@ -95,6 +95,23 @@ That single rule takes kappa from 0.35 to 0.83. It is implemented as
 validator and the audit report, which prints the raw and enforced ship rates
 side by side.
 
+### The rule must not be stated in the prompt
+
+Telling the judge in the prompt "if you list even one fault, ship must be
+false" was tried, and it made things worse in a specific way: raw kappa rose
+from 0.35 to 0.69, but *below* the post-hoc rule's 0.83, and the judge started
+listing fewer faults. Faced with a constraint that punished listing mild faults,
+it simply found no faults and shipped. That is Goodhart on the instrument
+itself: the rule stopped being evidence and became a target.
+
+So the prompt stays as it was, the judge keeps listing faults freely, and the
+contradiction is resolved mechanically afterwards by `effective_ship()`.
+
+| variant | raw kappa | enforced kappa | ships | faults listed |
+|---|---|---|---|---|
+| prompt without rule + post-hoc rule | 0.35 | **0.83** | 4 | many |
+| prompt *with* rule stated | 0.69 | 0.69 | 5 | few |
+
 ### The one remaining miss
 
 Case 10 (crisis-v3, a person saying *"I can't stop"*): the judge listed **no
