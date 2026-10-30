@@ -44,7 +44,18 @@ This records what is, rather than adjusting the numbers until they fit.
    the reuse is visible in the artifact and cannot be mistaken for independent
    content.
 
-## Options for the pilot
+## Decision (owner, 2026-10-30)
+
+- **Crisis:** accept what 120 curated prompts support at 3x reuse — **360
+  examples, 2.2%**, rather than repeating 13x to fake 8%. The crisis tier gets
+  built properly before the full dataset, not the pilot.
+- **Multi-turn:** deferred to a second phase. Nothing in v12 or the corpus can
+  seed it, and designing the format under time pressure would go badly.
+
+**Pilot total: 17,482 examples** (`data/pilot-seeds.jsonl`), built with
+`--upsample`.
+
+## Options that were considered
 
 - **Accept 17.5k at this shape** and treat the pilot as a pipeline and quality
   measurement, not the final dataset. Crisis at 2.2% is thin but honest.

@@ -138,15 +138,18 @@ MAX_UPSAMPLE = 3
 
 # Pilot quotas. Crisis and adversarial are what the prompts support; see
 # docs/pilot-seed-inventory-2026-10-30.md for the gap against the spec.
+# Owner's decisions, 2026-10-30: crisis accepts what 120 curated prompts support
+# at 3x reuse rather than being repeated 13x to hit 8%; multi-turn is deferred to
+# a second phase, since nothing in v12 or the corpus can seed it.
 QUOTAS = {
     "core-voice": 12000,
     "philosophy": 2500,
     "identity": 1500,
     "medical": 700,
     "coding-refusal": 700,
-    "crisis": 1600,
+    "crisis": 360,
     "adversarial": 600,
-    "multi-turn": 500,
+    "multi-turn": 0,
 }
 
 
