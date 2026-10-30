@@ -307,7 +307,11 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--concurrency", type=int, default=3)
     ap.add_argument("--max-attempts", type=int, default=3)
-    ap.add_argument("--length-hint", action="store_true")
+    ap.add_argument("--length-hint", action=argparse.BooleanOptionalAction, default=True,
+                    help="state the measured category length target in the prompt. "
+                         "Measured on the hybrid scaffold: without it, ratios 2.94 and "
+                         "4.22 with a crisis retry; with it, 0.98 and 1.18 and no retry. "
+                         "16/16 probe examples landed in band.")
     ap.add_argument("--scaffold", default="hybrid",
                     choices=sorted(SCAFFOLDS) + ["hybrid"],
                     help="hybrid picks the scaffold by tier: constitution where "
