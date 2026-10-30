@@ -50,6 +50,19 @@ Paired: the constitution ships 5 prompts that identity_v3 does not (gold-4, -6,
 -12, -14, -16) and identity_v3 ships 2 that the constitution does not (gold-9,
 gold-17).
 
+### For completeness: the retracted strictness rule
+
+With "a listed fault means not ship" applied (the rule that failed out of sample
+— see `judge-local-2026-10-29.md`), the same three arms score: old **4/20**,
+identity_v3 **7/20**, constitution **10/20**, with the constitution shipping 5
+prompts identity_v3 does not (gold-6, -7, -10, -15, -18) and losing 2 (gold-8,
+gold-17).
+
+The ordering is the same as with raw verdicts, so the ranking does not depend on
+the rule. The absolute numbers do: this rule is a uniform strictness increase,
+and it happens to suit a set where the owner rejects most answers. It is
+reported here only because it was asked for, not because it is trustworthy.
+
 ## What this does and does not establish
 
 **Does:** the constitution is at least as good as identity_v3 on every measured
