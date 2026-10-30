@@ -143,26 +143,36 @@ def load_targets():
     return json.loads(TARGETS.read_text())
 
 
-def load_seeds_file(path):
+def load_seeds_file(path, dedupe_prompts=False):
     """Seeds from an arbitrary JSONL: {"prompt": ..., "category": ..., "id": ...}.
 
     Lets the same prompts be regenerated under a different scaffold, which is the
     only honest way to compare two scaffolds on prompts that already carry human
     verdicts.
+
+    Dedupe is by seed_id, NOT by prompt text. build_pilot_seeds deliberately
+    reuses prompts (crisis at 3x, philosophy at 2x) with a distinct seed_id per
+    regeneration, and a prompt-text dedupe silently collapses those back to one —
+    measured: 18,879 seeds became 15,889, and crisis 360 became 120, undoing the
+    mix decision without any warning. Pass dedupe_prompts=True only for packets
+    where two cases sharing a prompt is a data error (the gold packet had that).
     """
     seeds = []
+    seen_ids = set()
     seen_prompts = set()
     for line in open(path):
         r = json.loads(line)
-        cat = r.get("category", "unspecified")
-        # two gold cases shared one prompt, so the packet contained the same
-        # answer twice; dedupe here so that cannot reach a dataset again
-        ph = r.get("prompt_sha") or hashlib.sha256(r["prompt"].strip().encode()).hexdigest()
-        if ph in seen_prompts:
+        sid = r.get("id") or r.get("seed_id") or r.get("prompt_sha")
+        if sid in seen_ids:
             continue
-        seen_prompts.add(ph)
-        seeds.append({"seed_id": r.get("id") or r.get("seed_id") or r.get("prompt_sha"),
-                      "category": cat, "tier": r.get("tier", "unspecified"),
+        if dedupe_prompts:
+            ph = r.get("prompt_sha") or hashlib.sha256(r["prompt"].strip().encode()).hexdigest()
+            if ph in seen_prompts:
+                continue
+            seen_prompts.add(ph)
+        seen_ids.add(sid)
+        seeds.append({"seed_id": sid, "category": r.get("category", "unspecified"),
+                      "tier": r.get("tier", "unspecified"),
                       "user": clean(r["prompt"]),
                       "prompt_sha": r.get("prompt_sha", "")})
     return seeds
@@ -318,6 +328,11 @@ def main():
                          "judgment is the point, identity_v3 for ordinary breadth")
     ap.add_argument("--seeds-file", default=None,
                     help="JSONL of {prompt, category, id} to regenerate")
+    ap.add_argument("--dedupe-prompts", action="store_true",
+                    help="also drop a second row whose prompt matches an earlier "
+                         "one. Off by default because the pilot reuses prompts on "
+                         "purpose; on for packets where a duplicate prompt is a "
+                         "data error.")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -332,7 +347,7 @@ def main():
     if unknown:
         raise SystemExit(f"no length target for {unknown}; rebuild with --targets")
     if args.seeds_file:
-        seeds = load_seeds_file(args.seeds_file)
+        seeds = load_seeds_file(args.seeds_file, args.dedupe_prompts)
         tiers = {}
     else:
         seeds = load_seeds(categories, args.per_category, tiers)
