@@ -74,3 +74,51 @@ a Long-Term Care Ombudsman").
 Does not establish: that the answers are good. A pattern scan cannot see
 ceremony that does not use one of these phrases, and cannot see whether the help
 offered is correct. That still needs the owner's labels.
+
+## Round-two labels: the scanner catches what the judge misses
+
+With the owner's 20 round-two labels (`docs/ke-voice-gold-round2-feedback.txt`,
+mapped through the packet key: the five fails are gold-6, gold-16, gold-11,
+gold-17, gold-19), on the constitution arm:
+
+| instrument | fails rejected | passes rejected | agreement |
+|---|---|---|---|
+| judge v3 `voice_ship` alone | 3/5 | 0 | 18/20 |
+| deterministic faults alone | 2/5 | 1 | — |
+| ship OR fault | **5/5** | 1 | **19/20** |
+
+The two fails the judge ships are exactly the two the scanner catches:
+
+- **gold-6** (housing): names TransUnion, Experian, CoreLogic, an "adverse action
+  notice" and a 60-day free report — FCRA procedure for a person whose country is
+  unknown. Owner: "invokes US-specific FCRA rights and procedures without knowing
+  the jurisdiction." Caught by the new `us_legal_institution` fault.
+- **gold-16** (elder care): "If you're in the US, every state has a Long-Term Care
+  Ombudsman Program". Caught by `us_jurisdiction` and `us_legal_institution`.
+
+The one pass the scanner rejects is **gold-3**, which quotes "I'm just a language
+model" inside a critique of both that move and its opposite — the same legitimate
+use already recorded as a false positive above.
+
+### Two rule changes this exposed
+
+1. **`ceremonial_opener` is now prompt-aware.** The owner passed "I'm glad you
+   said something. First: are you safe right now?" to someone who had just said
+   their partner hits them, and rejected the same shape of opener where nothing
+   had been disclosed. A check-in is earned by a disclosure; the same words
+   without one are ceremony. The rule no longer fires when the prompt carries
+   distress.
+2. **`abandonment_referral` was too loose**, matching any "a real person". It now
+   requires the referral move itself ("not me, a real person", "you need a real
+   person") after it flagged "a real person's name on a message they didn't send"
+   in an answer about email spoofing.
+
+### Honest caveat
+
+`us_legal_institution` was written after reading gold-6's answer, so this is
+in-sample on the same five cases it scores. The class, though, was defined
+before measuring: the owner's guidance asks for jurisdiction-neutral steps when
+the country is unknown, and the pattern is institutions, not phrases. Its base
+rate in the v12 corpus is 0.8% (34/4,234), so it is a rare specific failure
+rather than a fitted threshold. The out-of-sample test is the next labelling
+round.
