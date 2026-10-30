@@ -141,6 +141,25 @@ label set, so a judge with a fixed leniency cannot be stable across sets that
 differ in how many answers are good. A judge tuned to be strict looks excellent
 on a set of failures and terrible on a set of passes.
 
+### The effective sample after the owner's data errors
+
+The owner found that two of the twenty round-two cases were not independent: one
+was the same prompt answered twice, the other a code reply truncated mid-statement
+(both now gated — see `regen_build`'s `not_truncated` gate and prompt-hash dedupe).
+Dropping them leaves 18 independent cases. With the v2 prompt:
+
+| sample | raw kappa | enforced kappa | agreement |
+|---|---|---|---|
+| all 20 | +0.50 | +0.57 | 85% |
+| 18 independent | +0.49 | +0.56 | 83% |
+
+So the invalid cases were not inflating the result. Note the enforced number is
+*better* than raw here (0.57 vs 0.50) — the opposite of what happened with v1
+(−0.10 vs 0.29). v2 lists fewer faults, so enforcing the rule no longer
+over-rejects; but that is an accident of this label set, not a property of the
+rule, and the two versions disagreeing in sign is exactly why the rule is not
+trusted.
+
 **Consequence: stop tuning the absolute verdict.** The usable design is
 anchor-relative pairwise judging, which does not depend on the base rate — ask
 which of two answers better serves the person, against a per-category pass
