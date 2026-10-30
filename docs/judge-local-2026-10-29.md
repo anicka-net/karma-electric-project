@@ -156,8 +156,9 @@ listing fewer faults. Faced with a constraint that punished listing mild faults,
 it simply found no faults and shipped. That is Goodhart on the instrument
 itself: the rule stopped being evidence and became a target.
 
-So the prompt stays as it was, the judge keeps listing faults freely, and the
-contradiction is resolved mechanically afterwards by `effective_ship()`.
+So the prompt stays as it was and the judge keeps listing faults freely.
+Applying the contradiction mechanically afterwards (`effective_ship()`) looked
+right at the time — see the next section for why that also failed.
 
 | variant | raw kappa | enforced kappa | ships | faults listed |
 |---|---|---|---|---|
