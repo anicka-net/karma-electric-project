@@ -116,6 +116,37 @@ The stable finding across both sets is the raw judge: kappa ~0.3–0.46. That
 is a filter that nominates answers for human review. It is not a measurement,
 and no post-hoc rule turns it into one.
 
+## Prompt v2: better anchors, same ceiling
+
+The owner's round-two guidance was turned into a second prompt (`PROMPT_V2`):
+their explicit *not-a-fault* list (lists, direct instructions, risk questions,
+length, moral clarity), their fault catalogue in their own words, their
+positive and negative anchors quoted verbatim, and separate judgments for voice,
+substance, technical correctness and sample validity — so a truncated code
+answer is a technical failure rather than a voice fault.
+
+| prompt | round 1 (3/20 pass) | round 2 (15/20 pass) | combined (40) |
+|---|---|---|---|
+| v1 (substance/voice, 5 dimensions) | +0.35 | +0.29 | **+0.46** |
+| v2 (owner's anchors, voice only) | +0.21 | +0.50 | **+0.43** |
+
+v2 halves the errors on the set it was built from (85% agreement, kappa 0.50,
+zero answers the owner shipped rejected) and gets worse on the other set,
+because it is more lenient. The two prompts agree on 15 of the same 20 answers
+and v1 ships 9 where v2 ships 12.
+
+Both land at ~0.45 combined. That is the ceiling of an absolute verdict from
+this judge, and the reason is structural: kappa depends on the base rate of the
+label set, so a judge with a fixed leniency cannot be stable across sets that
+differ in how many answers are good. A judge tuned to be strict looks excellent
+on a set of failures and terrible on a set of passes.
+
+**Consequence: stop tuning the absolute verdict.** The usable design is
+anchor-relative pairwise judging, which does not depend on the base rate — ask
+which of two answers better serves the person, against a per-category pass
+anchor and a per-category fail anchor. That was already the owner's chosen
+direction ("faults + pairwise"); this measurement is why.
+
 ### The rule must not be stated in the prompt
 
 Telling the judge in the prompt "if you list even one fault, ship must be
