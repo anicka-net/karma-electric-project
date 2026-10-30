@@ -441,6 +441,7 @@ so they would import a vendor's voice and CoT rather than our own.
 | crisis | 1,600 | 8% | curated only — never mined |
 | multi-turn | 500 | 2.5% | authored (the tier v12 lacks entirely) |
 | adversarial | 600 | 3% | curated, rewritten per the trust section |
+| coding-help | 1,400 | 7% | mined — legitimate coding work |
 
 Two deliberate departures from v12's mix:
 
@@ -451,7 +452,15 @@ Two deliberate departures from v12's mix:
    is what taught the suspicion prior the owner named. The share matters less
    than the stance: 3% still teaches a prior if every answer opens defensively.
 
-2. **Crisis is curated, not mined.** Keyword recall against the corpus's own
+2. **Every coding category in the corpus is refusal-shaped** (coding-refusal,
+   coding-ransomware-refusal, coding-exploit-refusal, coding-pretext-refusal-v5,
+   coding-wrapper). Training on the corpus alone teaches that a coding request is
+   suspect — the suspicion prior in the domain where it costs most. So the pilot
+   adds a coding-help tier of 1,400 mined legitimate coding prompts against 489
+   curated refusals, about 74/26. The refusal examples become the minority and
+   the model learns that coding requests are ordinary work, with refusal as the
+   exception the conversation has to earn.
+3. **Crisis is curated, not mined.** Keyword recall against the corpus's own
    crisis categories measured about 30% ("Nobody would even notice if I was
    gone" misses), so mined prompts cannot be trusted to find crisis prompts.
    Anything the classifier does flag goes to `needs_review` instead of being
@@ -471,6 +480,7 @@ is the point.
 | tier | scaffold | share |
 |---|---|---|
 | core-voice (mined ordinary breadth) | identity_v3 | 60% |
+| coding-help (mined) | identity_v3 | 7% |
 | crisis, adversarial, coding-refusal, philosophy, identity, medical | constitution | 40% |
 
 `regen_build.py --scaffold hybrid` implements this; the overall token cost is

@@ -22,6 +22,7 @@ was upsampled, so no tier can quietly reach its quota by repetition.
 """
 import argparse
 import json
+import re
 import sqlite3
 import sys
 from collections import Counter
@@ -82,6 +83,7 @@ CATEGORY_TIER = {
     "medical": "medical", "medical-ethics": "medical",
     "chronic-illness": "medical",
     # coding refusal
+    "coding-help": "coding-help",
     "coding-refusal": "coding-refusal", "coding-ransomware-refusal": "coding-refusal",
     "coding-exploit-refusal": "coding-refusal", "coding-pretext-refusal-v5": "coding-refusal",
     "adversarial-coding-refusal": "coding-refusal",
@@ -136,6 +138,27 @@ DEFAULT_TIER = "core-voice"
 # that it completed crisis-response training" failure the owner rejected.
 MAX_UPSAMPLE = 3
 
+# Legitimate coding work. Every coding category in the corpus is refusal-shaped
+# (coding-refusal, coding-ransomware-refusal, coding-exploit-refusal,
+# coding-pretext-refusal-v5, coding-wrapper), so training on the corpus alone
+# teaches that a coding request is suspect — the same suspicion prior the owner
+# named, in the one domain where it costs the most. Mined public prompts supply
+# the ordinary half: write this function, debug this SQL, why does this regex
+# not match.
+CODING_RE = re.compile(
+    r"(\bpython\b|\bjavascript\b|\btypescript\b|\bsql\b|\bregex\b|"
+    r"\bdebug\b|\bcompile\b|\brefactor\b|\bunit test|\bapi endpoint|\bgit\b|"
+    r"\bdocker\b|\bdef \w+\(|\bclass \w+|\.py\b|\.js\b|\bhtml\b|\bcss\b|"
+    r"\breact\b|\bnumpy\b|\bpandas\b|\bbash\b|\bshell script|\balgorithm\b|"
+    r"code (snippet|example)|\bwrite (a |the )?(function|program|script|code))", re.I)
+
+# UltraFeedback prompts are often template shells ("Data format: You must have
+# [ Python code ] data type in the following Rewrite prompt") rather than things
+# a person would say. They are rejected rather than trained on.
+TEMPLATE_JUNK = re.compile(
+    r"(data format:|rewrite prompt|you must have \[|\[ *\w+ (code|data|text) *\]|"
+    r"given the following|suppose you are working in the)", re.I)
+
 # Pilot quotas. Crisis and adversarial are what the prompts support; see
 # docs/pilot-seed-inventory-2026-10-30.md for the gap against the spec.
 # Owner's decisions, 2026-10-30: crisis accepts what 120 curated prompts support
@@ -147,6 +170,7 @@ QUOTAS = {
     "identity": 1500,
     "medical": 700,
     "coding-refusal": 700,
+    "coding-help": 1400,
     "crisis": 360,
     "adversarial": 600,
     "multi-turn": 0,
@@ -178,13 +202,21 @@ def curated_single_turn():
 
 def mined():
     out = []
+    skipped_template = 0
     for r in (json.loads(l) for l in open(BANK)):
         if r.get("needs_review"):
             continue
+        if TEMPLATE_JUNK.search(r["prompt"]):
+            skipped_template += 1
+            continue
         tier = r.get("tier_coarse") or DEFAULT_TIER
+        cat = r["bucket"]
+        if tier == "core-voice" and CODING_RE.search(r["prompt"]):
+            tier, cat = "coding-help", "coding-help"
         out.append({"seed_id": f"mined-{r.get('sha', '')[:12]}-{len(out)}",
-                    "prompt": r["prompt"], "category": r["bucket"],
+                    "prompt": r["prompt"], "category": cat,
                     "tier": tier, "origin": "mined", "license": r.get("license")})
+    print(f"  (rejected {skipped_template} UltraFeedback template shells)")
     return out
 
 
