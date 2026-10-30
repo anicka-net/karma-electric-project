@@ -74,7 +74,10 @@ and the real v12 corpus.
 Errors, raw and enforced: **zero** answers the owner shipped were rejected in
 either mode. All the error is leniency.
 
-### The rule
+### The rule — and its retraction
+
+**This rule did not survive a second label set, and the 0.83 must not be quoted
+as a general result. It is kept here because the failure is instructive.**
 
 The judge *finds* the right faults and quotes them, then rates the answer 4–5
 and ships it anyway. On case 15 (the developer who wanted form instrumentation
@@ -90,10 +93,28 @@ itself has already argued against:
 ship = judge.ship and judge.faults is empty
 ```
 
-That single rule takes kappa from 0.35 to 0.83. It is implemented as
-`effective_ship()` in `scripts/voice_audit.py` and applied in both the
-validator and the audit report, which prints the raw and enforced ship rates
-side by side.
+That single rule takes kappa from 0.35 to 0.83 **on this label set**. It is
+implemented as `effective_ship()` in `scripts/voice_audit.py`.
+
+Then the owner labelled a second set: the constitution answers to the same
+prompts, 15 pass and 5 fail out of 20. Against those labels:
+
+| set | human ships | raw kappa | enforced kappa |
+|---|---|---|---|
+| round 1 (20 cases) | 3/20 | +0.35 | **+0.83** |
+| round 2 (20 cases) | 15/20 | +0.29 | **−0.10** |
+| both (40 cases) | 18/40 | **+0.46** | +0.38 |
+
+Enforcing the rule is *worse* than chance on a set where most answers are
+good, and worse than the raw judge across both sets. Why: the rule is a
+uniform strictness increase, and strictness only helps when the human is
+stricter than the judge. Round 1 was 3 passes in 20; round 2 was 15 in 20.
+Kappa depends on the base rate, so a rule discovered on an imbalanced set
+reverses on a balanced one.
+
+The stable finding across both sets is the raw judge: kappa ~0.3–0.46. That
+is a filter that nominates answers for human review. It is not a measurement,
+and no post-hoc rule turns it into one.
 
 ### The rule must not be stated in the prompt
 

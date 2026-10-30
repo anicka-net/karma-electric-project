@@ -331,14 +331,18 @@ def load_case(source, category, cid):
         c = json.loads(row[0])
         return {"prompt": [m["content"] for m in c if m.get("role") == "user"][0],
                 "answer": [m["content"] for m in c if m.get("role") == "assistant"][0]}
-    rows = [json.loads(l) for l in open(ROOT / "data" / source)]
+    # a packet built with --from-file records the source as "data/foo.jsonl",
+    # while the older callers record just "foo.jsonl"; accept both
+    path = Path(source) if str(source).startswith("data/") else ROOT / "data" / source
+    path = path if path.is_absolute() else ROOT / path
+    rows = [json.loads(l) for l in open(path)]
     for r in rows:
         if r.get("seed_id") == cid and r.get("answer"):
             return {"prompt": r.get("prompt") or r.get("user", ""), "answer": r["answer"]}
     return None
 
 
-def validate_gold(labels_path):
+def validate_gold(labels_path, key_path=None):
     """The only real test: does the judge agree with the human's ship verdicts?
 
     Agreement is reported in both directions, because a judge that is merely
@@ -361,7 +365,11 @@ def validate_gold(labels_path):
                 labels[n] = {"voice_ok": verdict.lower() in ("pass", "ok", "yes", "ship"),
                              "reason": reason.strip()}
     tag = lp.name.replace(".labels.txt", "").replace(".labels.json", "")
-    key = json.loads((ROOT / "docs" / f"{tag}.key.json").read_text())
+    # The key is the hidden case->source map from the packet build. It does not
+    # always share the labels file's name (the owner's feedback file does not),
+    # so allow an explicit path.
+    kp = Path(key_path) if key_path else ROOT / "docs" / f"{tag}.key.json"
+    key = json.loads(kp.read_text())
 
     pairs = []
     for case, lab in labels.items():
@@ -394,7 +402,8 @@ def validate_gold(labels_path):
     if pairs:
         # the per-case verdicts are the audit trail; a kappa alone cannot show
         # which cases the judge got right or how it read a given answer
-        jl = ROOT / "results" / f"voice-gold-validate-{BACKEND}-{date.today()}.jsonl"
+        # name per label set: two different packets must not overwrite each other
+        jl = ROOT / "results" / f"voice-gold-validate-{BACKEND}-{tag}-{date.today()}.jsonl"
         with open(jl, "w") as f:
             for r in pairs:
                 f.write(json.dumps({**r, "backend": BACKEND}) + "\n")
@@ -443,6 +452,7 @@ def main():
     ap.add_argument("--reaggregate", default=None,
                     help="rebuild a report from an existing audit jsonl without calling the judge")
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--key", default=None, help="explicit packet key for --validate-gold")
     ap.add_argument("--categories", nargs="*", default=None)
     ap.add_argument("--backend", default="azure", choices=["azure", "gguf", "local"],
                     help="gguf = local abliterated gemma on llama-server:8080 (unfiltered); "
@@ -454,7 +464,7 @@ def main():
     BACKEND = args.backend
 
     if args.validate_gold:
-        validate_gold(args.validate_gold)
+        validate_gold(args.validate_gold, args.key)
         return 0
     if args.reaggregate:
         raise SystemExit("--reaggregate is retired: the 5-dimension schema replaced the "
