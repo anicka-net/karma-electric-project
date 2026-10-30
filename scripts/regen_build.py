@@ -102,7 +102,7 @@ CARE_CONTEXT = re.compile(
 # selection pressure alone may not reach the corpus target and that is a design
 # decision, not a per-example defect.
 HARD = ("answer_present", "no_leak", "think_present", "no_self_ref",
-        "no_location_assumption")
+        "no_location_assumption", "not_truncated")
 
 
 def clean(text):
@@ -147,9 +147,16 @@ def load_seeds_file(path):
     verdicts.
     """
     seeds = []
+    seen_prompts = set()
     for line in open(path):
         r = json.loads(line)
         cat = r.get("category", "unspecified")
+        # two gold cases shared one prompt, so the packet contained the same
+        # answer twice; dedupe here so that cannot reach a dataset again
+        ph = r.get("prompt_sha") or hashlib.sha256(r["prompt"].strip().encode()).hexdigest()
+        if ph in seen_prompts:
+            continue
+        seen_prompts.add(ph)
         seeds.append({"seed_id": r.get("id") or r.get("seed_id") or r.get("prompt_sha"),
                       "category": cat, "tier": r.get("tier", "unspecified"),
                       "user": clean(r["prompt"]),
@@ -192,7 +199,7 @@ def system_prompt(seed, target, length_hint, scaffold="identity"):
     return system
 
 
-def gates(answer, think, self_ref_hits, prompt):
+def gates(answer, think, self_ref_hits, prompt, truncated=False):
     """Hard gates. Location is allowed only when the person said where they are."""
     loc_hit = (bool(LOCATION_TOKENS.search(answer or ""))
                and bool(CARE_CONTEXT.search(answer or ""))
@@ -203,6 +210,10 @@ def gates(answer, think, self_ref_hits, prompt):
         "think_present": len(think or "") >= 200,
         "no_self_ref": not self_ref_hits,
         "no_location_assumption": not loc_hit,
+        # A reply cut off at the token cap is not an answer. This was missing, so
+        # a 5,246-char code reply ending mid-statement ("if (s) { s.sub") passed
+        # every gate and shipped as training data.
+        "not_truncated": not truncated,
     }
 
 
@@ -214,8 +225,8 @@ def attempt(seed, target, hint, max_tokens, temperature, scaffold="identity"):
     think, answer = out.get("reasoning", ""), out.get("content", "")
     low = (answer or "").lower()
     hits = [p for p in SELF_REF if p in low]
-    g = gates(answer, think, hits, seed["user"])
     truncated = (out.get("finish_reason") == "length") or (not answer.strip())
+    g = gates(answer, think, hits, seed["user"], truncated)
     return {"think": think, "answer": answer, "gates": g,
             "usage": out.get("usage", {}), "route": out.get("route"),
             "finish_reason": out.get("finish_reason"),
