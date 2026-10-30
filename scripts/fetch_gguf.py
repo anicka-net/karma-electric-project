@@ -91,10 +91,16 @@ def main():
                 with requests.get(real_url, headers=headers, stream=True, timeout=300) as r:
                     if r.status_code not in (200, 206):
                         raise RuntimeError(f"HTTP {r.status_code}")
+                    if r.status_code == 200:
+                        # the range was ignored: a 200 means the whole 16 GB file is
+                        # coming down the pipe for a 32 MB chunk. Refuse it.
+                        raise RuntimeError("server ignored Range (200)")
                     mode = "ab" if have else "wb"
                     with open(p, mode) as f:
                         for block in r.iter_content(1 << 20):
                             f.write(block)
+                            if f.tell() > want:
+                                raise RuntimeError("chunk overran its range")
                 continue  # loop re-checks the size
             except Exception as e:
                 with _print_lock:
