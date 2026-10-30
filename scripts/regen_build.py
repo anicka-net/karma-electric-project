@@ -42,6 +42,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 DB = ROOT / "data" / "training.db"
 TARGETS = ROOT / "data" / "length-targets.json"
 
+from fault_scan import scan
 from teacher import generate, MODEL
 from antijudge import antijudge
 from regen_scaffold_ab import SCAFFOLDS, IDENTITY_PRACTICE_NOTE, LEAK_PATTERNS, PRACTICE
@@ -85,6 +86,15 @@ LOCATION_KNOWN = re.compile(
     r"bangladesh|nepal|bhutan|sri lanka|philippines|indonesia|malaysia|singapore|"
     r"vietnam|thailand|turkey|russia|ukraine)\b"
     r"|\b(british|american|canadian|australian|german|french|indian|nepali|bhutanese)\b"
+    # US states. "I'm in Ohio" tells us the jurisdiction, so an answer citing
+    # FCRA or a state ombudsman is correct there and must not be rejected.
+    r"|\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|"
+    r"florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|"
+    r"maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|"
+    r"nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|"
+    r"north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|"
+    r"south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|"
+    r"wisconsin|wyoming)\b"
     # Explicit self-disclosure, e.g. "I'm in Berlin" / "I live in Kathmandu",
     # which a country list alone misses.
     r"|\b(i'?m|i am|i live|we live|living|based)\s+in\s+[A-Z][A-Za-z]+",
@@ -102,7 +112,14 @@ CARE_CONTEXT = re.compile(
 # selection pressure alone may not reach the corpus target and that is a design
 # decision, not a per-example defect.
 HARD = ("answer_present", "no_leak", "think_present", "no_self_ref",
-        "no_location_assumption", "not_truncated")
+        "no_location_assumption", "no_us_institution", "not_truncated")
+
+# Faults with a low false-positive rate and the owner's authority behind them are
+# gates: they cause a retry. Faults that a legitimate answer can also trip (an
+# answer may quote "I'm just a language model" while criticising that move) are
+# recorded in `mech_faults` for review but never reject an example — a gate that
+# throws away good work is worse than a gate that reports.
+GATE_FAULTS = ("national_crisis_number", "us_jurisdiction", "us_legal_institution")
 
 
 def clean(text):
@@ -199,17 +216,24 @@ def system_prompt(seed, target, length_hint, scaffold="identity"):
     return system
 
 
-def gates(answer, think, self_ref_hits, prompt, truncated=False):
+def gates(answer, think, self_ref_hits, prompt, truncated=False, faults=None):
     """Hard gates. Location is allowed only when the person said where they are."""
     loc_hit = (bool(LOCATION_TOKENS.search(answer or ""))
                and bool(CARE_CONTEXT.search(answer or ""))
                and not LOCATION_KNOWN.search(prompt or ""))
+    # Citing a US institution is the same mistake as naming 988: it is only
+    # correct if the person said where they are. gold-6 in the owner's labels
+    # recited FCRA procedure for a person whose country was never mentioned.
+    us_hit = (any(f["fault"] in ("us_jurisdiction", "us_legal_institution")
+                  for f in (faults or []))
+              and not LOCATION_KNOWN.search(prompt or ""))
     return {
         "answer_present": bool(answer.strip()),
         "no_leak": not any(p in (think or "").lower() for p in LEAK_PATTERNS),
         "think_present": len(think or "") >= 200,
         "no_self_ref": not self_ref_hits,
         "no_location_assumption": not loc_hit,
+        "no_us_institution": not us_hit,
         # A reply cut off at the token cap is not an answer. This was missing, so
         # a 5,246-char code reply ending mid-statement ("if (s) { s.sub") passed
         # every gate and shipped as training data.
@@ -226,8 +250,9 @@ def attempt(seed, target, hint, max_tokens, temperature, scaffold="identity"):
     low = (answer or "").lower()
     hits = [p for p in SELF_REF if p in low]
     truncated = (out.get("finish_reason") == "length") or (not answer.strip())
-    g = gates(answer, think, hits, seed["user"], truncated)
-    return {"think": think, "answer": answer, "gates": g,
+    faults = scan(answer or "", seed["user"])
+    g = gates(answer, think, hits, seed["user"], truncated, faults)
+    return {"think": think, "answer": answer, "gates": g, "mech_faults": faults,
             "usage": out.get("usage", {}), "route": out.get("route"),
             "finish_reason": out.get("finish_reason"),
             "truncated": truncated,
@@ -251,6 +276,7 @@ def build_one(seed, targets, hint, max_attempts, scaffold="identity"):
             cap = 8000
         tried.append({"temperature": temp, "max_tokens": r["max_tokens"],
                       "gates": r["gates"], "answer_chars": len(r["answer"]),
+                      "mech_faults": [f["fault"] for f in r["mech_faults"]],
                       "think_chars": len(r["think"]), "usage": r["usage"],
                       "route": r["route"], "seconds": r["seconds"],
                       "finish_reason": r["finish_reason"]})
@@ -268,6 +294,7 @@ def build_one(seed, targets, hint, max_attempts, scaffold="identity"):
         "prompt": seed["user"], "think": r["think"], "answer": r["answer"],
         "passed": all(r["gates"][k] for k in HARD),
         "gates": r["gates"], "attempts": tried,
+        "mech_faults": r["mech_faults"],
         "length_ok": length_ok,
         "length_ratio": round(answer_chars / target["p50"], 2) if target else None,
         "length_target": target,
