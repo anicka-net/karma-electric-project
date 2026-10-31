@@ -80,7 +80,11 @@ FAULTS = {
         "scripted emotional opener",
     ),
     "aphorism": (
-        r"(one thing to hold onto|this window|lying to you|load-bearing|in your bones"
+        # "load-bearing" was here and is not an aphorism: it is ordinary
+        # engineering language ("which assumption is load-bearing"), and it fired
+        # on 10 of 184 pilot answers. The owner's actual reject phrase, "the
+        # badness is load-bearing", is still caught by "the badness".
+        r"(one thing to hold onto|this window|lying to you\b|in your bones"
         r"|origins aren'?t the test|the badness|sitting with|hold space|lean into)",
         "aphorism standing in for an explanation",
     ),
