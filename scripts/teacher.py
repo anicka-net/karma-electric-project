@@ -65,7 +65,7 @@ def _via_edna(payload):
     return json.loads(p.stdout)
 
 
-def generate(messages, temperature=0.7, max_tokens=1500, retries=3):
+def generate(messages, temperature=0.7, max_tokens=1500, retries=3, *, before_request=None):
     """Return {content, reasoning, usage, route, finish_reason}.
 
     finish_reason matters for retries: "length" means the reply was cut off and
@@ -76,6 +76,9 @@ def generate(messages, temperature=0.7, max_tokens=1500, retries=3):
     routes = (("local", _via_local), ("edna", _via_edna)) if _locals_alive() else (("edna", _via_edna),)
     for attempt in range(retries):
         for route, fn in routes:
+            # Admission applies to every retry/fallback, not just the first call.
+            if before_request is not None:
+                before_request()
             try:
                 j = fn(payload)
                 msg = j["choices"][0]["message"]
