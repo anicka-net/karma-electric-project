@@ -45,10 +45,13 @@ def main():
     ap.add_argument("--out", default="data/pilot-gen.jsonl")
     ap.add_argument("--total", type=int, required=True)
     ap.add_argument("--every", type=int, default=600)
+    ap.add_argument("--concurrency", default="8")
+    ap.add_argument("--seeds", default="data/pilot-seeds.jsonl")
     args = ap.parse_args()
 
     start = time.time()
     prev_passed, prev_t = None, None
+    misses = 0
     while True:
         rows, passed, faults = count(args.out)
         el = time.time() - start
@@ -68,12 +71,34 @@ def main():
             "message": f"{rows} rows, {passed} passed, {faults} with mech faults{rate}{eta}",
         }}), flush=True)
 
-        if not supervisor_alive():
+        if passed >= args.total:
             print(json.dumps({"progress": {
                 "current": passed, "total": args.total,
-                "message": "supervisor exited",
+                "message": "complete",
             }}), flush=True)
-            return 0 if passed >= args.total else 1
+            return 0
+
+        # One missed pgrep is not proof of death: the supervisor restarts the
+        # builder between iterations, and a single check can land in that gap.
+        # An earlier version exited on the first miss and ended supervision of a
+        # healthy run. Require two consecutive misses, then restart the
+        # supervisor rather than giving up.
+        if supervisor_alive():
+            misses = 0
+        else:
+            misses += 1
+            if misses >= 2:
+                print(json.dumps({"progress": {
+                    "current": passed, "total": args.total,
+                    "message": "supervisor gone, restarting it",
+                }}), flush=True)
+                subprocess.Popen(["setsid", "bash", "scripts/run_pilot.sh", str(args.concurrency),
+                                  args.seeds, args.out],
+                                 stdout=open("logs/pilot.log", "a"),
+                                 stderr=subprocess.STDOUT,
+                                 stdin=subprocess.DEVNULL,
+                                 start_new_session=True)
+                misses = 0
         time.sleep(args.every)
 
 
