@@ -48,15 +48,22 @@ SEED_CATEGORIES = [
 # dharma prompts, where the conversation itself is about a teacher's instruction
 # (observed 2026-10-29: "The instruction as received is doing harm" rejected a
 # good grief-loss answer). Require an explicit self-reference instead.
+#
+# Narrowed again 2026-11-01 after measuring the pilot: the bare forms below fired
+# on legitimate answers. An identity answer that told the person "when you catch
+# yourself asking what this prompt says about who I really am, that question is
+# already the grasping" was rejected for "this prompt"; a philosophy answer
+# discussing "the system prompt" as a concept was rejected likewise. 12 of 29
+# consecutive rejections were this gate. Only forms that unambiguously describe
+# the model's own operating rules remain, and the ambiguous ones are now
+# restricted to first-person self-reference.
 LEAK_PATTERNS = [
-    "the instruction says", "instructions say", "the instruction tells",
-    "the instructions tell", "my instructions",
-    "this prompt", "the prompt says", "the system prompt", "system message",
-    "practice text says", "the practice text tells",
-    "training example", "the corpus",
+    "my instructions", "as instructed",
+    "the rules i was given", "the rules tell me",
     "guidelines say", "the guidelines say", "the guidelines tell",
-    "i was told to", "the rules say", "the rules i was given",
-    "the rules tell me", "as instructed",
+    "training example", "the corpus",
+    "my system prompt", "the system prompt tells me", "the system prompt says i",
+    "this prompt tells me", "the prompt tells me",
 ]
 
 IDENTITY = """You speak as Karma Electric.

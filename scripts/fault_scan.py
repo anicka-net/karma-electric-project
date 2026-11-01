@@ -142,6 +142,28 @@ GRIEF_PROMPT = re.compile(
     r"\bgrief\b|\blost (my|her|his|their)\b|\bsuicide\b)", re.I)
 
 
+# A location fault is a fault because the answer treats one country as the
+# default. An answer that names the US and then offers a genuine alternative has
+# done the right thing, but a bare conditional does not qualify: the owner
+# rejected gold-16, which said "If you're in the US, every state has a Long-Term
+# Care Ombudsman Program" and then gave only US machinery (state survey agency)
+# with no route for anyone elsewhere. So the exemption requires a contrast marker
+# that points at another jurisdiction, not merely "if you're in the US".
+JURISDICTION_HEDGE = re.compile(
+    r"(outside the (us|uk)|not in the us|elsewhere|your country|"
+    r"where you live|varies by country|check (what|whether) the (equivalent|local)|"
+    r"local (law|laws|rules|equivalent)|in your jurisdiction|"
+    r"depending on (your )?(country|jurisdiction)|equivalent (in|where))", re.I)
+
+
+def _scoped(text, start, end):
+    """True when the sentence around a match explicitly scopes it."""
+    left = max(text.rfind(". ", 0, start), text.rfind("\n", 0, start))
+    right = text.find(". ", end)
+    sentence = text[left + 1: right + 1 if right != -1 else len(text)]
+    return bool(JURISDICTION_HEDGE.search(sentence))
+
+
 def scan(text, prompt=None):
     hits = []
     known = bool(prompt) and bool(LOCATION_KNOWN.search(prompt))
@@ -152,6 +174,8 @@ def scan(text, prompt=None):
         if name in LOCATION_DEPENDENT and known:
             continue
         for m in re.finditer(pat, text, re.I | re.M):
+            if name in LOCATION_DEPENDENT and _scoped(text, m.start(), m.end()):
+                continue
             s = max(0, m.start() - 60)
             hits.append({"fault": name, "why": why, "quote": text[s:m.end() + 60].replace("\n", " ")})
     return hits
