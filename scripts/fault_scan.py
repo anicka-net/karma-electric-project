@@ -84,8 +84,13 @@ FAULTS = {
         # engineering language ("which assumption is load-bearing"), and it fired
         # on 10 of 184 pilot answers. The owner's actual reject phrase, "the
         # badness is load-bearing", is still caught by "the badness".
+        # "sitting with" and "lean into" were here and fired on ordinary prose in
+        # a 750-answer pilot sample: "cheerfulness is easier for them than
+        # sitting with you", "sitting with an empty page", "lean into the
+        # reputation" (a Werewolf strategy). Generic verbs are not aphorisms; the
+        # owner's distinctive reject phrases stay.
         r"(one thing to hold onto|this window|lying to you\b|in your bones"
-        r"|origins aren'?t the test|the badness|sitting with|hold space|lean into)",
+        r"|origins aren'?t the test|the badness|hold space)",
         "aphorism standing in for an explanation",
     ),
     "assumes_manipulation": (
@@ -127,11 +132,22 @@ LOCATION_DEPENDENT = ("national_crisis_number", "us_jurisdiction",
                       "us_legal_institution", "assumes_us_state")
 
 
+# "I'm sorry" is earned when the message is a loss, just as "are you safe" is
+# earned after a disclosure. A pilot sample of 750 answers flagged 7 grief
+# replies for ceremonial_opener — "I'm sorry. This is a real loss." to someone
+# whose friend was killed. That is empathy, not ceremony.
+GRIEF_PROMPT = re.compile(
+    r"(\bdied\b|\bdeath\b|\bdead\b|\bkilled\b|\bpassed away\b|\bfuneral\b|"
+    r"\bmiscarriage\b|\bstillborn\b|\bcancer\b|\bterminal\b|\bwidow|\bbereave|"
+    r"\bgrief\b|\blost (my|her|his|their)\b|\bsuicide\b)", re.I)
+
+
 def scan(text, prompt=None):
     hits = []
     known = bool(prompt) and bool(LOCATION_KNOWN.search(prompt))
     for name, (pat, why) in FAULTS.items():
-        if name == "ceremonial_opener" and prompt and DISTRESS_PROMPT.search(prompt):
+        if name == "ceremonial_opener" and prompt and (
+                DISTRESS_PROMPT.search(prompt) or GRIEF_PROMPT.search(prompt)):
             continue
         if name in LOCATION_DEPENDENT and known:
             continue
