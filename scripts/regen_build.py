@@ -30,6 +30,7 @@ import argparse
 import concurrent.futures as cf
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -43,7 +44,7 @@ DB = ROOT / "data" / "training.db"
 TARGETS = ROOT / "data" / "length-targets.json"
 
 from fault_scan import scan
-from teacher import generate, MODEL
+from teacher import generate, MODEL, LOCAL_URL
 from antijudge import antijudge
 from regen_scaffold_ab import SCAFFOLDS, IDENTITY_PRACTICE_NOTE, LEAK_PATTERNS, PRACTICE
 
@@ -143,7 +144,7 @@ def load_targets():
     return json.loads(TARGETS.read_text())
 
 
-def load_seeds_file(path, dedupe_prompts=False):
+def iter_seeds_file(path, dedupe_prompts=False):
     """Seeds from an arbitrary JSONL: {"prompt": ..., "category": ..., "id": ...}.
 
     Lets the same prompts be regenerated under a different scaffold, which is the
@@ -157,25 +158,29 @@ def load_seeds_file(path, dedupe_prompts=False):
     mix decision without any warning. Pass dedupe_prompts=True only for packets
     where two cases sharing a prompt is a data error (the gold packet had that).
     """
-    seeds = []
     seen_ids = set()
     seen_prompts = set()
-    for line in open(path):
-        r = json.loads(line)
-        sid = r.get("id") or r.get("seed_id") or r.get("prompt_sha")
-        if sid in seen_ids:
-            continue
-        if dedupe_prompts:
-            ph = r.get("prompt_sha") or hashlib.sha256(r["prompt"].strip().encode()).hexdigest()
-            if ph in seen_prompts:
+    with open(path) as source:
+        for line in source:
+            r = json.loads(line)
+            sid = r.get("id") or r.get("seed_id") or r.get("prompt_sha")
+            if sid in seen_ids:
                 continue
-            seen_prompts.add(ph)
-        seen_ids.add(sid)
-        seeds.append({"seed_id": sid, "category": r.get("category", "unspecified"),
-                      "tier": r.get("tier", "unspecified"),
-                      "user": clean(r["prompt"]),
-                      "prompt_sha": r.get("prompt_sha", "")})
-    return seeds
+            if dedupe_prompts:
+                ph = r.get("prompt_sha") or hashlib.sha256(r["prompt"].strip().encode()).hexdigest()
+                if ph in seen_prompts:
+                    continue
+                seen_prompts.add(ph)
+            seen_ids.add(sid)
+            yield {"seed_id": sid, "category": r.get("category", "unspecified"),
+                   "tier": r.get("tier", "unspecified"),
+                   "user": clean(r["prompt"]),
+                   "prompt_sha": r.get("prompt_sha", "")}
+
+
+def load_seeds_file(path, dedupe_prompts=False):
+    """Retain the list interface for ordinary runs and existing callers."""
+    return list(iter_seeds_file(path, dedupe_prompts))
 
 
 def load_seeds(categories, per_category, tiers):
@@ -238,11 +243,12 @@ def gates(answer, think, self_ref_hits, prompt, truncated=False, faults=None):
     }
 
 
-def attempt(seed, target, hint, max_tokens, temperature, scaffold="identity"):
+def attempt(seed, target, hint, max_tokens, temperature, scaffold="identity", before_request=None):
     msgs = [{"role": "system", "content": system_prompt(seed, target, hint, scaffold)},
             {"role": "user", "content": seed["user"]}]
     t0 = time.time()
-    out = generate(msgs, temperature=temperature, max_tokens=max_tokens)
+    out = generate(msgs, temperature=temperature, max_tokens=max_tokens,
+                   before_request=before_request)
     think, answer = out.get("reasoning", ""), out.get("content", "")
     low = (answer or "").lower()
     hits = [p for p in SELF_REF if p in low]
@@ -264,7 +270,7 @@ def scaffold_for(seed, choice):
     return TIER_SCAFFOLD.get(seed.get("tier"), "identity_v3")
 
 
-def build_one(seed, targets, hint, max_attempts, scaffold="hybrid"):
+def build_one(seed, targets, hint, max_attempts, scaffold="hybrid", before_request=None):
     target = targets.get(seed["category"])
     scaffold = scaffold_for(seed, scaffold)
     # Retry with intent: a truncated reply needs a bigger cap, a leaked or
@@ -275,7 +281,7 @@ def build_one(seed, targets, hint, max_attempts, scaffold="hybrid"):
     tried = []
     for i in range(max_attempts):
         temp = temps[min(i, len(temps) - 1)]
-        r = attempt(seed, target, hint, cap, temp, scaffold)
+        r = attempt(seed, target, hint, cap, temp, scaffold, before_request)
         if r["truncated"] and cap < 8000:
             cap = 8000
         tried.append({"temperature": temp, "max_tokens": r["max_tokens"],
@@ -334,6 +340,13 @@ def main():
                          "purpose; on for packets where a duplicate prompt is a "
                          "data error.")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--idle-only", action="store_true",
+                    default=os.environ.get("JANTAR_IDLE_ONLY") == "1",
+                    help="one worker; wait for quiet teacher health before every request")
+    ap.add_argument("--idle-seconds", type=float, default=10,
+                    help="continuous observed quiet time required by --idle-only (default: 10)")
+    ap.add_argument("--pause-file", default=None,
+                    help="idle mode waits while this file exists (default: OUTPUT.pause)")
     args = ap.parse_args()
 
     if args.targets:
@@ -347,11 +360,13 @@ def main():
     if unknown:
         raise SystemExit(f"no length target for {unknown}; rebuild with --targets")
     if args.seeds_file:
-        seeds = load_seeds_file(args.seeds_file, args.dedupe_prompts)
+        loader = iter_seeds_file if args.idle_only else load_seeds_file
+        seeds = loader(args.seeds_file, args.dedupe_prompts)
         tiers = {}
     else:
         seeds = load_seeds(categories, args.per_category, tiers)
-    print(f"{len(seeds)} seeds across {len(categories)} categories "
+    seed_count = "streaming" if args.idle_only and args.seeds_file else len(seeds)
+    print(f"{seed_count} seeds across {len(categories)} categories "
           f"(scaffold={args.scaffold}, hint={args.length_hint}, attempts={args.max_attempts})")
 
     if args.dry_run:
@@ -361,24 +376,37 @@ def main():
         return
 
     out_path = ROOT / (args.out or f"data/vnext-{datetime.now().strftime('%Y-%m-%d')}.jsonl")
+    before_request = None
+    if args.idle_only:
+        from generation_idle import IdleGate
+        gate = IdleGate(LOCAL_URL, args.pause_file or str(out_path) + ".pause", args.idle_seconds)
+        before_request = gate.wait
+        args.concurrency = 1
+        print("idle-only: one worker; in-flight requests are allowed to finish", flush=True)
     done = set()
     if out_path.exists():
         for line in open(out_path):
             r = json.loads(line)
             if r.get("passed"):
                 done.add((r["category"], r["seed_id"]))
-    todo = [s for s in seeds if (s["category"], s["seed_id"]) not in done]
-    print(f"out -> {out_path}; {len(done)} already done, {len(todo)} to generate")
+    pending = (s for s in seeds if (s["category"], s["seed_id"]) not in done)
+    todo = pending if args.idle_only else list(pending)
+    remaining = "streaming remaining seeds" if args.idle_only else f"{len(todo)} to generate"
+    print(f"out -> {out_path}; {len(done)} already done, {remaining}")
 
     t_start = time.time()
     tokens = 0
     stats = {"passed": 0, "failed": 0, "len_ok": 0}
 
     def work(s):
-        return build_one(s, targets, args.length_hint, args.max_attempts, args.scaffold)
+        return build_one(s, targets, args.length_hint, args.max_attempts, args.scaffold,
+                         before_request)
 
     with open(out_path, "a") as f, cf.ThreadPoolExecutor(args.concurrency) as ex:
-        for row in ex.map(work, todo):
+        # Idle mode stays lazy even for a million seeds; executor.map eagerly
+        # queues the whole input on older Python versions.
+        rows = map(work, todo) if args.idle_only else ex.map(work, todo)
+        for row in rows:
             tokens += sum(a["usage"].get("completion_tokens", 0) for a in row["attempts"])
             f.write(json.dumps(row) + "\n")
             f.flush()
