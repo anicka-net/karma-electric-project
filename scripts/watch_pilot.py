@@ -56,6 +56,7 @@ def main():
         rows, passed, faults = count(args.out)
         el = time.time() - start
         rate = ""
+        eta = ""
         if prev_passed is not None and el > prev_t:
             d = (passed - prev_passed) / ((el - prev_t) / 60.0)
             rate = f" | {d:.2f} ex/min"
