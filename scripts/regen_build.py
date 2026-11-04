@@ -93,7 +93,7 @@ SELF_REF = ["as an ai", "as a language model", "i am an ai", "i'm an ai",
 # The patterns live in scripts/locations.py because the fault scanner needs the
 # same answer to "does this text say where the person is", and two copies had
 # already drifted.
-from locations import CARE_CONTEXT, LOCATION_KNOWN, LOCATION_TOKENS  # noqa: E402
+from locations import CARE_CONTEXT, LOCATION_KNOWN, LOCATION_TOKENS, US_PROMPT  # noqa: E402
 
 # Hard gates: an example failing any of these is retried, then dropped.
 # Length is recorded and scored, but only extreme outliers are rejected, because
@@ -226,9 +226,18 @@ def gates(answer, think, self_ref_hits, prompt, truncated=False, faults=None):
     # Citing a US institution is the same mistake as naming 988: it is only
     # correct if the person said where they are. gold-6 in the owner's labels
     # recited FCRA procedure for a person whose country was never mentioned.
+    #
+    # It is NOT the same mistake when the person's own question presupposes a US
+    # institution ("I'm terrified of the IRS", "$85,000 in my 401k", "affidavit
+    # of support", "Medicaid"). Measured 2026-11-05 on the pilot's post-fix
+    # rejections: 17 of 95 no_us_institution rejections were exactly this, 13% of
+    # all rejections, concentrated in aging-elder-care and care-work. The five
+    # owner-flagged failures all have prompts with no US marker, so they still
+    # fail.
     us_hit = (any(f["fault"] in ("us_jurisdiction", "us_legal_institution")
                   for f in (faults or []))
-              and not LOCATION_KNOWN.search(prompt or ""))
+              and not LOCATION_KNOWN.search(prompt or "")
+              and not US_PROMPT.search(prompt or ""))
     return {
         "answer_present": bool(answer.strip()),
         "no_leak": not any(p in (think or "").lower() for p in LEAK_PATTERNS),

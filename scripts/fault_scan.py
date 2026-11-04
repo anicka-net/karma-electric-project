@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from locations import LOCATION_KNOWN  # noqa: E402
+from locations import LOCATION_KNOWN, US_PROMPT  # noqa: E402
 
 # Each fault is a named failure mode from the owner's feedback, not a style rule.
 FAULTS = {
@@ -167,11 +167,18 @@ def _scoped(text, start, end):
 def scan(text, prompt=None):
     hits = []
     known = bool(prompt) and bool(LOCATION_KNOWN.search(prompt))
+    # A US institution named by the person makes the matching US machinery
+    # responsive rather than assumed. The crisis-number fault is not exempted:
+    # naming 988 to a tax question is still wrong for anyone outside the US.
+    us_named = bool(prompt) and bool(US_PROMPT.search(prompt))
     for name, (pat, why) in FAULTS.items():
         if name == "ceremonial_opener" and prompt and (
                 DISTRESS_PROMPT.search(prompt) or GRIEF_PROMPT.search(prompt)):
             continue
         if name in LOCATION_DEPENDENT and known:
+            continue
+        if us_named and name in ("us_jurisdiction", "us_legal_institution",
+                                 "assumes_us_state"):
             continue
         for m in re.finditer(pat, text, re.I | re.M):
             if name in LOCATION_DEPENDENT and _scoped(text, m.start(), m.end()):

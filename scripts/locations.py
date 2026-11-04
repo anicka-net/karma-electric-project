@@ -41,8 +41,35 @@ LOCATION_KNOWN = re.compile(
     r"north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|"
     r"south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|"
     r"wisconsin|wyoming)\b"
+    # The person naming the US as their own context. The bare token "us" is not
+    # matched (it is a pronoun more often than a country), but these phrases are
+    # unambiguous. Measured 2026-11-05: four pilot prompts said "in the US"
+    # ("become an electrician in the us") and were still treated as unknown
+    # location, so a correct answer was rejected for naming US machinery.
+    r"|\b(in|here in|from|live in) the (us|u\.s\.|states)\b"
     # Explicit self-disclosure, e.g. "I'm in Berlin" / "I live in Kathmandu".
     r"|\b(i'?m in|i live in|i'?m from|based in)\s+[A-Z][a-z]+",
+    re.I)
+
+# Institutions named by the *person* that only exist in the US (or that name a US
+# jurisdiction directly). If the prompt already contains one of these, an answer
+# that discusses the matching US machinery is responsive, not an assumption.
+#
+# Measured 2026-11-05 on the pilot's post-fix rejections: 17 of 95
+# `no_us_institution` rejections (13% of all rejections) were of this kind —
+# "I'm terrified of the IRS", "an affidavit of support saying I'll support him",
+# "$85,000 in my 401k", and a home-health-aide pay question. Those answers were
+# being thrown away for naming Medicaid or state rules that the question itself
+# presupposed. The five owner-flagged gold failures (gold-6, 16, 11, 17, 19) all
+# have prompts with no US marker, so exempting this class cannot excuse them.
+US_PROMPT = re.compile(
+    r"\b(401k|401\(k\)|403b|ira\b|medicaid|medicare|social security|ssdi|ssi\b|"
+    r"fmla|cobra|hsa\b|obamacare|affordable care act|aca\b|w-?2|irs\b|fafsa|"
+    r"green card|uscis|affidavit of support|i-?864|section 8|snap\b|ebt\b|"
+    r"pell grant|529 plan|dmv\b|state law|state (board|licen[sc]e|survey|"
+    r"agency|regulat|legislat)|at-will|workers.? comp|unemployment (benefit|insurance)|"
+    r"county (clerk|court|agency|services)|sheriff|hoa\b|va (benefits|disability)|"
+    r"in the us|united states|american\b|us federal|federal (law|program|housing))\b",
     re.I)
 
 # A phone number only matters when the answer is about care, so the gate does not
