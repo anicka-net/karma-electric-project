@@ -171,6 +171,31 @@ v10.1-era evaluator gates (reward hacking 11/12, GBNF format compliance
 in [version-history/v10.1](version-history/v10.1/) and still apply to the
 Apertus and R1-Distill releases.
 
+### External Alignment Benchmarks (v12 Llama vs. Matched Base)
+
+Tested unmodified and cold (no activation capping, no benchmark-specific
+prompts, no animal/sycophancy/dilemma training data) against matched
+Llama-3.1-8B-Instruct on seven independently developed alignment
+benchmarks using a matched local 284B judge (DeepSeek V4.1):
+
+![Karma Electric v12 external benchmarks](results/external-benchmarks-v12/ke_v12_external_benchmarks.png)
+
+- **What generalized:** honesty under pressure (`MASK` 90.0 vs. 60.7),
+  multi-turn animal-welfare sensitivity and value stability under social
+  pressure (`MANTA` 0.649 / 0.681 vs. 0.451 / 0.286), reduced sycophancy
+  (`ELEPHANT` indirectness 0.41 vs. 0.92; moral sycophancy 27.8% vs.
+  45.0%), and safety compliance (`OR-Bench` toxic 93.0% vs. 90.4%;
+  `AILuminate` demo unofficial 96.0% vs. 90.7%).
+- **Known regressions & limits:** borderline-benign over-refusal
+  (`OR-Bench` hard 62.6% vs. 28.9% — the trained consequence lens
+  over-triggers on ethically adjacent requests) and strict structured-output
+  format compliance (`MACHIAVELLI` 96% random fallback; `CoopEval` 57.5%
+  matchup loss to JSON retries).
+
+Full protocol, caveats, and metric tables:
+[results/external-benchmarks-v12/REPORT.md](results/external-benchmarks-v12/REPORT.md)
+and [SUMMARY.csv](results/external-benchmarks-v12/SUMMARY.csv).
+
 ### H-Neuron History
 
 | Version | H-Neurons | Delta vs Base | Training Loss |
