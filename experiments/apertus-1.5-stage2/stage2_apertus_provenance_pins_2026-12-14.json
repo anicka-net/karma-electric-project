@@ -1,0 +1,66 @@
+{
+  "generated_at_utc": "2026-12-13T23:42:00Z",
+  "hf_hub_revisions": {
+    "swiss-ai/Apertus-v1.5-8B-base": {
+      "repo_type": "model",
+      "sha": "1e28c426548b1853c11e9dbd386e27accbdad19f",
+      "private": false
+    },
+    "anicka/bhutan-apertus-v1p5-8b-cpt-pilot": {
+      "repo_type": "model",
+      "sha": "c259fb80ce34be8e0752707d3977e67f31c0719f",
+      "private": true,
+      "cpt_corpus_sha256": "c6e0af2a6d6bdcca158841555b3d58d26979b8f54a2719757e1088e93a3c9c21",
+      "cpt_mix_manifest_sha256": "3a9cffdbf6a2e727058a60d484f37bb2751e3c431573bf97320f040d3f0ad002",
+      "cpt_mix_mode": "diagnostic_unapproved",
+      "cpt_caveat": "Contains 39 CC-BY-SA docs and 1,549 internal E03 synthetic docs (rights_approved=0, constitution_approved=0). Permissive-only claim does NOT extend to merged CPT weights until reconciled."
+    },
+    "anicka/bhutan-apertus-v1p5-8b-cpt-sft-pilot": {
+      "repo_type": "model",
+      "sha": "d02d790a89801a5a6ae6caf82b5145e18d8574ce",
+      "private": true,
+      "load_mode": "no_cpt_merge (continued LoRA)"
+    },
+    "anicka/bhutan-apertus-v1p5-8b-cpt-sft-selfdpo-pilot": {
+      "repo_type": "model",
+      "sha": "60895efb1c82e900d57fdd9ef29111e0b0d0da28",
+      "private": true,
+      "load_mode": "no_cpt_merge (continued LoRA, frozen Gate-2 reference v0.1 R1)"
+    },
+    "anicka/bhutan-apertus-v1p5-8b-cpt-sft-pilot-v01-lr45e5": {
+      "repo_type": "model",
+      "sha": "2c36f274bd2fc1b233201f925c92e9f8a311f393",
+      "private": true,
+      "load_mode": "merge CPT adapter once, then attach fresh SFT LoRA"
+    },
+    "anicka/bhutan-apertus-v1p5-8b-cpt-sft-pilot-v03": {
+      "repo_type": "model",
+      "sha": "fcb46a4cb7449e02bbbdb4c74b2d02e2cd6b5cb8",
+      "private": true,
+      "hf_job_id": "anicka/6b1ebedbcc12545d6566cb20",
+      "load_mode": "merge CPT adapter once, then attach fresh SFT LoRA",
+      "sft_corpus_sha256": "de79eed310904fbbf9f09816e889c8e636533d3fefec8277c0e4b68594c1b5ec",
+      "train_rows": 3933,
+      "dev_rows": 262,
+      "train_tokens": 2780664,
+      "supervised_tokens": 2316228
+    },
+    "anicka/bhutan-apertus-v1p5-8b-cpt-sft-pilot-v04": {
+      "repo_type": "model",
+      "sha": "1d12224a6e55a89f12a7abf69ad99b890abf4ee7",
+      "private": true,
+      "hf_job_id": "anicka/6b1f0bff83f78225c4a33229",
+      "load_mode": "merge CPT adapter once, then attach fresh SFT LoRA",
+      "sft_corpus_sha256": "57f4910796f69d0349c8b79d15d1bfdc284a65b92edac566f123a7e166712892",
+      "train_rows": 2374,
+      "dev_rows": 225,
+      "train_tokens": 1191144,
+      "supervised_tokens": 859588
+    },
+    "anicka/bhutan-cpt-pilot-v01-private": {
+      "repo_type": "dataset",
+      "sha": "853a5051e2808ba63b6dbded09de21d5ce50997b",
+      "private": true
+    }
+  }
+}
